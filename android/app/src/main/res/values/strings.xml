@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tile_label">نزّل رابط</string>
+    <string name="bubble_channel">فقاعة رف</string>
+    <string name="bubble_notification">فقاعة رف شغّالة</string>
+    <string name="link_catcher_label">لاقط الروابط لرفّ</string>
+    <string name="link_catcher_description">لما تكبس «نسخ الرابط» بأي تطبيق، رفّ بيفتح نافذة التنزيل والرابط جواتها. ولما تكبس الزر العائم بيقرا عنوان الصفحة المفتوحة بالمتصفح. ما بيقرا شي تاني وما بيبعت شي لبرّا الموبايل.</string>
+    <string name="share_shortcut">نزّل بـ رفّ</string>
+</resources>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Puts "نزّل بـ رف" in the share sheet's top row (direct share). -->
+    <share-target android:targetClass="app.shelf.shelf.OverlayActivity">
+        <data android:mimeType="text/plain" />
+        <category android:name="app.shelf.category.SHARE_TARGET" />
+    </share-target>
+</shortcuts>

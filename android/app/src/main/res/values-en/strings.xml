@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tile_label">Download a link</string>
+    <string name="bubble_channel">Shelf bubble</string>
+    <string name="bubble_notification">Shelf bubble is on</string>
+    <string name="link_catcher_label">Shelf link catcher</string>
+    <string name="link_catcher_description">When you press “Copy link” in any app, Shelf opens its download sheet with the link inside. When you tap the floating button, it reads the address of the page open in your browser. It reads nothing else and sends nothing off the phone.</string>
+    <string name="share_shortcut">Download with Shelf</string>
+</resources>
