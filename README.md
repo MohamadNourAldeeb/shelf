@@ -38,7 +38,7 @@ Download any video or audio, and keep it on your shelf.
 
 | | |
 |---|---|
-| 🔗 **من أي مكان** | شارك الرابط من أي تطبيق، أو الصقه، أو استعمل الفقاعة العائمة. على ويندوز: <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> من أي مكان. |
+| 🔗 **من أي مكان** | شارك الرابط من أي تطبيق، أو الصقه، أو استعمل الفقاعة العائمة. على ويندوز: <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>D</kbd> من أي مكان. |
 | 🎞️ **كل الدقات والصيغ** | من 360p لـ 4K، فيديو MP4 وWebM أو صوت M4A، مع تحويل الفيديو لصوت. |
 | ⚡ **سريع وثابت** | تنزيل بعدة اتصالات بنفس الوقت، إيقاف واستئناف، وبيكمل لحاله بعد ما يرجع النت. |
 | 📚 **مكتبة مرتبة** | بحث بالعربي والإنكليزي، فلترة صوت وفيديو، وصور الغلاف محفوظة جوّا الملف. |
@@ -65,6 +65,11 @@ Download any video or audio, and keep it on your shelf.
 
 > الملفات بتنحفظ بـ `Videos\Shelf` و`Music\Shelf` و`Pictures\Shelf`، وفيك تغيّر المكان من الإعدادات.
 
+## الهوية البصرية
+
+الألوان، اللوغو، الخط، قواعد التصميم، وكل الواجهات بالجوال والديسكتوب، بصفحة وحدة:
+**[شوف الهوية البصرية كاملة ←](docs/shelf-identity.png)**
+
 </div>
 
 ---
@@ -73,7 +78,7 @@ Download any video or audio, and keep it on your shelf.
 
 **Shelf (رف)** is an offline-first media downloader and local library for **Android 12+** and **Windows 10/11 (x64)**, built from one Flutter codebase. Paste or share a link, pick a quality and format, and the file lands in a tidy library on your own device. No accounts, no servers, no ads, no analytics.
 
-**Highlights:** share-sheet, floating bubble and a global hotkey (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd>) · 360p to 4K, MP4 / WebM / M4A, convert to audio · multi-connection downloads with pause, resume and auto-retry · Arabic-aware search · background player with media controls · **Listen**: YouTube search and streaming with an audio/video switch · mobile-first in-app browser · video gestures for brightness and volume · duplicate-download prompt · first-run tours · optional biometric lock · Arabic-first RTL UI with light and dark themes.
+**Highlights:** share-sheet, floating bubble and a global hotkey (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>D</kbd>) · 360p to 4K, MP4 / WebM / M4A, convert to audio · multi-connection downloads with pause, resume and auto-retry · Arabic-aware search · background player with media controls · **Listen**: YouTube search and streaming with an audio/video switch · mobile-first in-app browser · video gestures for brightness and volume · duplicate-download prompt · first-run tours · optional biometric lock · Arabic-first RTL UI with light and dark themes.
 
 **Install:** grab the [APK](https://github.com/MohamadNourAldeeb/shelf/releases/latest/download/Shelf-Android.apk) or the [Windows zip](https://github.com/MohamadNourAldeeb/shelf/releases/latest/download/Shelf-Windows-x64.zip) from the [latest release](https://github.com/MohamadNourAldeeb/shelf/releases/latest). On Windows, SmartScreen may warn because the build is unsigned: choose *More info → Run anyway*. The desktop app uses Microsoft WebView2, which ships with Windows 11 and current Windows 10.
 
