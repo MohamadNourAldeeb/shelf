@@ -1,0 +1,2475 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations_ar.dart';
+import 'app_localizations_en.dart';
+
+// ignore_for_file: type=lint
+
+/// Callers can lookup localized strings with an instance of S
+/// returned by `S.of(context)`.
+///
+/// Applications need to include `S.delegate()` in their app's
+/// `localizationDelegates` list, and the locales they support in the app's
+/// `supportedLocales` list. For example:
+///
+/// ```dart
+/// import 'l10n/app_localizations.dart';
+///
+/// return MaterialApp(
+///   localizationsDelegates: S.localizationsDelegates,
+///   supportedLocales: S.supportedLocales,
+///   home: MyApplicationHome(),
+/// );
+/// ```
+///
+/// ## Update pubspec.yaml
+///
+/// Please make sure to update your pubspec.yaml to include the following
+/// packages:
+///
+/// ```yaml
+/// dependencies:
+///   # Internationalization support.
+///   flutter_localizations:
+///     sdk: flutter
+///   intl: any # Use the pinned version from flutter_localizations
+///
+///   # Rest of dependencies
+/// ```
+///
+/// ## iOS Applications
+///
+/// iOS applications define key application metadata, including supported
+/// locales, in an Info.plist file that is built into the application bundle.
+/// To configure the locales supported by your app, you’ll need to edit this
+/// file.
+///
+/// First, open your project’s ios/Runner.xcworkspace Xcode workspace file.
+/// Then, in the Project Navigator, open the Info.plist file under the Runner
+/// project’s Runner folder.
+///
+/// Next, select the Information Property List item, select Add Item from the
+/// Editor menu, then select Localizations from the pop-up menu.
+///
+/// Select and expand the newly-created Localizations item then, for each
+/// locale your application supports, add a new item and select the locale
+/// you wish to add from the pop-up menu in the Value field. This list should
+/// be consistent with the languages listed in the S.supportedLocales
+/// property.
+abstract class S {
+  S(String locale)
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+
+  final String localeName;
+
+  static S of(BuildContext context) {
+    return Localizations.of<S>(context, S)!;
+  }
+
+  static const LocalizationsDelegate<S> delegate = _SDelegate();
+
+  /// A list of this localizations delegate along with the default localizations
+  /// delegates.
+  ///
+  /// Returns a list of localizations delegates containing this delegate along with
+  /// GlobalMaterialLocalizations.delegates.
+  ///
+  /// Additional delegates can be added by appending to this list in
+  /// MaterialApp. This list does not have to be used at all if a custom list
+  /// of delegates is preferred or required.
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
+      <LocalizationsDelegate<dynamic>>[
+        delegate,
+        ...GlobalMaterialLocalizations.delegates,
+      ];
+
+  /// A list of this localizations delegate's supported locales.
+  static const List<Locale> supportedLocales = <Locale>[
+    Locale('ar'),
+    Locale('en'),
+  ];
+
+  /// No description provided for @appName.
+  ///
+  /// In en, this message translates to:
+  /// **'Shelf'**
+  String get appName;
+
+  /// No description provided for @navHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get navHome;
+
+  /// No description provided for @navLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Library'**
+  String get navLibrary;
+
+  /// No description provided for @navSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get navSettings;
+
+  /// No description provided for @navAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get navAdd;
+
+  /// No description provided for @heroLine.
+  ///
+  /// In en, this message translates to:
+  /// **'What do you want to download today?'**
+  String get heroLine;
+
+  /// No description provided for @linkHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste the link here…'**
+  String get linkHint;
+
+  /// No description provided for @linkHintDesktop.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste the link here…'**
+  String get linkHintDesktop;
+
+  /// No description provided for @paste.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste'**
+  String get paste;
+
+  /// No description provided for @download.
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get download;
+
+  /// No description provided for @notALink.
+  ///
+  /// In en, this message translates to:
+  /// **'This isn\'t a link'**
+  String get notALink;
+
+  /// No description provided for @noLinkShared.
+  ///
+  /// In en, this message translates to:
+  /// **'No link in what you shared'**
+  String get noLinkShared;
+
+  /// No description provided for @clipboardOffer.
+  ///
+  /// In en, this message translates to:
+  /// **'You copied a link. Download it?'**
+  String get clipboardOffer;
+
+  /// No description provided for @dismiss.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss'**
+  String get dismiss;
+
+  /// No description provided for @sectionDownloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading'**
+  String get sectionDownloading;
+
+  /// No description provided for @sectionRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Recently on the shelf'**
+  String get sectionRecent;
+
+  /// No description provided for @seeAll.
+  ///
+  /// In en, this message translates to:
+  /// **'See all'**
+  String get seeAll;
+
+  /// No description provided for @emptyHomeShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Share a link from any app and choose Shelf'**
+  String get emptyHomeShare;
+
+  /// No description provided for @emptyHomeCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Or copy the link and Shelf will offer to download it'**
+  String get emptyHomeCopy;
+
+  /// No description provided for @emptyHomeDesktop.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste with Ctrl+V anywhere in the window'**
+  String get emptyHomeDesktop;
+
+  /// No description provided for @statusLine.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Nothing downloading} =1{1 download} other{{count} downloads}} · {speed}'**
+  String statusLine(int count, String speed);
+
+  /// No description provided for @statusIdle.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything is saved on your device'**
+  String get statusIdle;
+
+  /// No description provided for @progressOf.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} of {total}'**
+  String progressOf(String done, String total);
+
+  /// No description provided for @remaining.
+  ///
+  /// In en, this message translates to:
+  /// **'{time} left'**
+  String remaining(String time);
+
+  /// No description provided for @waitingWifi.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for Wi-Fi'**
+  String get waitingWifi;
+
+  /// No description provided for @waitingNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the internet'**
+  String get waitingNetwork;
+
+  /// No description provided for @queued.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting its turn'**
+  String get queued;
+
+  /// No description provided for @paused.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get paused;
+
+  /// No description provided for @retrying.
+  ///
+  /// In en, this message translates to:
+  /// **'Retrying {n}/3 in {time}'**
+  String retrying(String n, String time);
+
+  /// No description provided for @restartedNote.
+  ///
+  /// In en, this message translates to:
+  /// **'The server didn\'t allow resuming, so it restarted'**
+  String get restartedNote;
+
+  /// No description provided for @cantResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t resume'**
+  String get cantResume;
+
+  /// No description provided for @serverLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'The server allowed only {n} parts'**
+  String serverLimited(String n);
+
+  /// No description provided for @pauseItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause {name}'**
+  String pauseItem(String name);
+
+  /// No description provided for @resumeItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume {name}'**
+  String resumeItem(String name);
+
+  /// No description provided for @retryItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry {name}'**
+  String retryItem(String name);
+
+  /// No description provided for @cancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get cancel;
+
+  /// No description provided for @moveToTop.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to top'**
+  String get moveToTop;
+
+  /// No description provided for @copyLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy link'**
+  String get copyLink;
+
+  /// No description provided for @copied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied'**
+  String get copied;
+
+  /// No description provided for @pause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get pause;
+
+  /// No description provided for @resume.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume'**
+  String get resume;
+
+  /// No description provided for @pauseAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause all'**
+  String get pauseAll;
+
+  /// No description provided for @resumeAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume all'**
+  String get resumeAll;
+
+  /// No description provided for @retry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get retry;
+
+  /// No description provided for @remove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get remove;
+
+  /// No description provided for @undo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get undo;
+
+  /// No description provided for @removed.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed'**
+  String get removed;
+
+  /// No description provided for @ok.
+  ///
+  /// In en, this message translates to:
+  /// **'OK'**
+  String get ok;
+
+  /// No description provided for @close.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get close;
+
+  /// No description provided for @technicalDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Technical details'**
+  String get technicalDetails;
+
+  /// No description provided for @copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get copy;
+
+  /// No description provided for @detailHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Source'**
+  String get detailHost;
+
+  /// No description provided for @detailFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'Format'**
+  String get detailFormat;
+
+  /// No description provided for @detailResumable.
+  ///
+  /// In en, this message translates to:
+  /// **'Resumable'**
+  String get detailResumable;
+
+  /// No description provided for @detailRetries.
+  ///
+  /// In en, this message translates to:
+  /// **'Retries'**
+  String get detailRetries;
+
+  /// No description provided for @detailParts.
+  ///
+  /// In en, this message translates to:
+  /// **'Parts'**
+  String get detailParts;
+
+  /// No description provided for @detailSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Size'**
+  String get detailSize;
+
+  /// No description provided for @detailDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Added'**
+  String get detailDate;
+
+  /// No description provided for @detailLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Link'**
+  String get detailLink;
+
+  /// No description provided for @yes.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes'**
+  String get yes;
+
+  /// No description provided for @no.
+  ///
+  /// In en, this message translates to:
+  /// **'No'**
+  String get no;
+
+  /// No description provided for @insecure.
+  ///
+  /// In en, this message translates to:
+  /// **'Not secure (HTTP)'**
+  String get insecure;
+
+  /// No description provided for @partsDone.
+  ///
+  /// In en, this message translates to:
+  /// **'{total} parts, {done} finished'**
+  String partsDone(String total, String done);
+
+  /// No description provided for @partsPausedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause the download to change the number of parts'**
+  String get partsPausedHint;
+
+  /// No description provided for @speedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Speed'**
+  String get speedLabel;
+
+  /// No description provided for @err_noNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re offline'**
+  String get err_noNetwork;
+
+  /// No description provided for @err_timeout.
+  ///
+  /// In en, this message translates to:
+  /// **'The server isn\'t responding'**
+  String get err_timeout;
+
+  /// No description provided for @err_serverError.
+  ///
+  /// In en, this message translates to:
+  /// **'The server had a problem'**
+  String get err_serverError;
+
+  /// No description provided for @err_forbidden.
+  ///
+  /// In en, this message translates to:
+  /// **'This link needs access you don\'t have, or it expired'**
+  String get err_forbidden;
+
+  /// No description provided for @err_notFound.
+  ///
+  /// In en, this message translates to:
+  /// **'This file is no longer there'**
+  String get err_notFound;
+
+  /// No description provided for @err_linkExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'This link has expired'**
+  String get err_linkExpired;
+
+  /// No description provided for @err_notMedia.
+  ///
+  /// In en, this message translates to:
+  /// **'This link is a web page with no audio or video we can download.'**
+  String get err_notMedia;
+
+  /// No description provided for @err_storageFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough space on your device'**
+  String get err_storageFull;
+
+  /// No description provided for @err_fileTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'This file is larger than Shelf supports'**
+  String get err_fileTooLarge;
+
+  /// No description provided for @err_writeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save the file'**
+  String get err_writeFailed;
+
+  /// No description provided for @err_unknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong'**
+  String get err_unknown;
+
+  /// No description provided for @act_noNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'It will continue when you\'re back online'**
+  String get act_noNetwork;
+
+  /// No description provided for @act_timeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again in a bit'**
+  String get act_timeout;
+
+  /// No description provided for @act_serverError.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again in a bit'**
+  String get act_serverError;
+
+  /// No description provided for @act_forbidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Get a fresh link, then try again'**
+  String get act_forbidden;
+
+  /// No description provided for @act_notFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove it from the list'**
+  String get act_notFound;
+
+  /// No description provided for @act_linkExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Share the link again'**
+  String get act_linkExpired;
+
+  /// No description provided for @act_notMedia.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove it from the list'**
+  String get act_notMedia;
+
+  /// No description provided for @act_storageFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Free up space, then try again'**
+  String get act_storageFull;
+
+  /// No description provided for @act_fileTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove it from the list'**
+  String get act_fileTooLarge;
+
+  /// No description provided for @act_writeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get act_writeFailed;
+
+  /// No description provided for @act_unknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again, or copy the details'**
+  String get act_unknown;
+
+  /// No description provided for @probing.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking the link…'**
+  String get probing;
+
+  /// No description provided for @probingSlow.
+  ///
+  /// In en, this message translates to:
+  /// **'Taking a while…'**
+  String get probingSlow;
+
+  /// No description provided for @formatVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Video'**
+  String get formatVideo;
+
+  /// No description provided for @formatAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio'**
+  String get formatAudio;
+
+  /// No description provided for @sizeUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Size unknown'**
+  String get sizeUnknown;
+
+  /// No description provided for @parts.
+  ///
+  /// In en, this message translates to:
+  /// **'Parts: {n}'**
+  String parts(String n);
+
+  /// No description provided for @partsHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'More parts is usually faster, but some sites slow down or refuse if there are too many'**
+  String get partsHelper;
+
+  /// No description provided for @singlePart.
+  ///
+  /// In en, this message translates to:
+  /// **'One part'**
+  String get singlePart;
+
+  /// No description provided for @singlePartSmall.
+  ///
+  /// In en, this message translates to:
+  /// **'One part · small file'**
+  String get singlePartSmall;
+
+  /// No description provided for @singlePartNoRanges.
+  ///
+  /// In en, this message translates to:
+  /// **'This server only allows a single connection'**
+  String get singlePartNoRanges;
+
+  /// No description provided for @alreadyHave.
+  ///
+  /// In en, this message translates to:
+  /// **'You already have this'**
+  String get alreadyHave;
+
+  /// No description provided for @open.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get open;
+
+  /// No description provided for @downloadAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Download again'**
+  String get downloadAgain;
+
+  /// No description provided for @alreadyDownloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Already downloading'**
+  String get alreadyDownloading;
+
+  /// No description provided for @meteredConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Download on mobile data ({size})'**
+  String meteredConfirm(String size);
+
+  /// No description provided for @waitForWifi.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait for Wi-Fi'**
+  String get waitForWifi;
+
+  /// No description provided for @added.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to Shelf'**
+  String get added;
+
+  /// No description provided for @addedOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Added. It will start when you\'re online'**
+  String get addedOffline;
+
+  /// No description provided for @editName.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit name'**
+  String get editName;
+
+  /// No description provided for @libraryEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your library is empty'**
+  String get libraryEmptyTitle;
+
+  /// No description provided for @libraryEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'What you download shows up here'**
+  String get libraryEmptyBody;
+
+  /// No description provided for @libraryEmptyAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Download your first file'**
+  String get libraryEmptyAction;
+
+  /// No description provided for @libraryTotals.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 file} other{{count} files}} · {size}'**
+  String libraryTotals(int count, String size);
+
+  /// No description provided for @noResults.
+  ///
+  /// In en, this message translates to:
+  /// **'No results for “{q}”'**
+  String noResults(String q);
+
+  /// No description provided for @clearSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear search'**
+  String get clearSearch;
+
+  /// No description provided for @searchAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Search everything'**
+  String get searchAll;
+
+  /// No description provided for @noVideos.
+  ///
+  /// In en, this message translates to:
+  /// **'No videos yet'**
+  String get noVideos;
+
+  /// No description provided for @noAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'No audio files yet'**
+  String get noAudio;
+
+  /// No description provided for @filterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get filterAll;
+
+  /// No description provided for @filterVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Video'**
+  String get filterVideo;
+
+  /// No description provided for @filterAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio'**
+  String get filterAudio;
+
+  /// No description provided for @search.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get search;
+
+  /// No description provided for @searchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search your library'**
+  String get searchHint;
+
+  /// No description provided for @sort.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort'**
+  String get sort;
+
+  /// No description provided for @sortDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Date added'**
+  String get sortDate;
+
+  /// No description provided for @sortName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get sortName;
+
+  /// No description provided for @sortSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Size'**
+  String get sortSize;
+
+  /// No description provided for @sortDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Duration'**
+  String get sortDuration;
+
+  /// No description provided for @selectedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} selected'**
+  String selectedCount(String count);
+
+  /// No description provided for @fileMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'File missing'**
+  String get fileMissing;
+
+  /// No description provided for @play.
+  ///
+  /// In en, this message translates to:
+  /// **'Play'**
+  String get play;
+
+  /// No description provided for @playAsAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Play as audio'**
+  String get playAsAudio;
+
+  /// No description provided for @openWith.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in another app'**
+  String get openWith;
+
+  /// No description provided for @share.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get share;
+
+  /// No description provided for @showInFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Show in folder'**
+  String get showInFolder;
+
+  /// No description provided for @rename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get rename;
+
+  /// No description provided for @delete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get delete;
+
+  /// No description provided for @moreFor.
+  ///
+  /// In en, this message translates to:
+  /// **'More options for {name}'**
+  String moreFor(String name);
+
+  /// No description provided for @renameTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get renameTitle;
+
+  /// No description provided for @nameEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'The name is empty'**
+  String get nameEmpty;
+
+  /// No description provided for @renameFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t rename it'**
+  String get renameFailed;
+
+  /// No description provided for @nameExists.
+  ///
+  /// In en, this message translates to:
+  /// **'A file with this name already exists'**
+  String get nameExists;
+
+  /// No description provided for @save.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get save;
+
+  /// No description provided for @deleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {name}?'**
+  String deleteTitle(String name);
+
+  /// No description provided for @deleteAlsoFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Also delete the file from my device'**
+  String get deleteAlsoFile;
+
+  /// No description provided for @deleteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t delete it'**
+  String get deleteFailed;
+
+  /// No description provided for @noPlayer.
+  ///
+  /// In en, this message translates to:
+  /// **'No app on your device can play this file'**
+  String get noPlayer;
+
+  /// No description provided for @settingsDownloads.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloads'**
+  String get settingsDownloads;
+
+  /// No description provided for @settingsNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Download over'**
+  String get settingsNetwork;
+
+  /// No description provided for @netAny.
+  ///
+  /// In en, this message translates to:
+  /// **'Any network'**
+  String get netAny;
+
+  /// No description provided for @netWifi.
+  ///
+  /// In en, this message translates to:
+  /// **'Wi-Fi only'**
+  String get netWifi;
+
+  /// No description provided for @netUnmetered.
+  ///
+  /// In en, this message translates to:
+  /// **'Not on metered connections'**
+  String get netUnmetered;
+
+  /// No description provided for @settingsAskLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask before downloads over 200 MB on mobile data'**
+  String get settingsAskLarge;
+
+  /// No description provided for @settingsConcurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Simultaneous downloads'**
+  String get settingsConcurrent;
+
+  /// No description provided for @settingsParts.
+  ///
+  /// In en, this message translates to:
+  /// **'Download parts'**
+  String get settingsParts;
+
+  /// No description provided for @settingsFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'Default format for video links'**
+  String get settingsFormat;
+
+  /// No description provided for @formatAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask every time'**
+  String get formatAsk;
+
+  /// No description provided for @settingsAppearance.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get settingsAppearance;
+
+  /// No description provided for @themeSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'Device'**
+  String get themeSystem;
+
+  /// No description provided for @themeDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get themeDark;
+
+  /// No description provided for @themeLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get themeLight;
+
+  /// No description provided for @settingsLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get settingsLanguage;
+
+  /// No description provided for @langSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'Device'**
+  String get langSystem;
+
+  /// No description provided for @settingsAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'About Shelf'**
+  String get settingsAbout;
+
+  /// No description provided for @aboutPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Shelf makes no network requests except the downloads you start and a check for site engine updates every few days.'**
+  String get aboutPrivacy;
+
+  /// No description provided for @aboutVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Version {v}'**
+  String aboutVersion(String v);
+
+  /// No description provided for @licenses.
+  ///
+  /// In en, this message translates to:
+  /// **'Open-source licences'**
+  String get licenses;
+
+  /// No description provided for @notifBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications are off, so download progress won\'t show outside the app'**
+  String get notifBanner;
+
+  /// No description provided for @closeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloads in progress'**
+  String get closeTitle;
+
+  /// No description provided for @closeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'If you quit, they\'ll pause and continue when you open Shelf again.'**
+  String get closeBody;
+
+  /// No description provided for @closeMinimize.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep in tray'**
+  String get closeMinimize;
+
+  /// No description provided for @closeQuit.
+  ///
+  /// In en, this message translates to:
+  /// **'Quit and pause them'**
+  String get closeQuit;
+
+  /// No description provided for @rememberChoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Remember my choice'**
+  String get rememberChoice;
+
+  /// No description provided for @dropHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Drop the link to download it'**
+  String get dropHere;
+
+  /// No description provided for @selectToSee.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a file to see its details'**
+  String get selectToSee;
+
+  /// No description provided for @nowPlaying.
+  ///
+  /// In en, this message translates to:
+  /// **'Now playing'**
+  String get nowPlaying;
+
+  /// No description provided for @playerSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Speed'**
+  String get playerSpeed;
+
+  /// No description provided for @sleepTimer.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleep timer'**
+  String get sleepTimer;
+
+  /// No description provided for @sleepOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get sleepOff;
+
+  /// No description provided for @sleepMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} min'**
+  String sleepMinutes(String n);
+
+  /// No description provided for @sleepEndOfTrack.
+  ///
+  /// In en, this message translates to:
+  /// **'End of track'**
+  String get sleepEndOfTrack;
+
+  /// No description provided for @previous.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous'**
+  String get previous;
+
+  /// No description provided for @next.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get next;
+
+  /// No description provided for @seekBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back 10 seconds'**
+  String get seekBack;
+
+  /// No description provided for @seekForward.
+  ///
+  /// In en, this message translates to:
+  /// **'Forward 30 seconds'**
+  String get seekForward;
+
+  /// No description provided for @playPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Play or pause'**
+  String get playPause;
+
+  /// No description provided for @n_active.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloads in progress'**
+  String get n_active;
+
+  /// No description provided for @n_done.
+  ///
+  /// In en, this message translates to:
+  /// **'Finished downloads'**
+  String get n_done;
+
+  /// No description provided for @n_failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed downloads'**
+  String get n_failed;
+
+  /// No description provided for @n_downloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading {count} files'**
+  String n_downloading(String count);
+
+  /// No description provided for @n_completedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloaded'**
+  String get n_completedTitle;
+
+  /// No description provided for @n_failedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Download failed'**
+  String get n_failedTitle;
+
+  /// No description provided for @n_allPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloads paused'**
+  String get n_allPaused;
+
+  /// No description provided for @today.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get today;
+
+  /// No description provided for @yesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday'**
+  String get yesterday;
+
+  /// No description provided for @daysAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} days ago'**
+  String daysAgo(String n);
+
+  /// No description provided for @lockTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Shelf is locked'**
+  String get lockTitle;
+
+  /// No description provided for @lockBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloads keep going in the background. Unlock to see your library.'**
+  String get lockBody;
+
+  /// No description provided for @unlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock'**
+  String get unlock;
+
+  /// No description provided for @lockReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock Shelf?'**
+  String get lockReason;
+
+  /// No description provided for @settingsLock.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock with fingerprint'**
+  String get settingsLock;
+
+  /// No description provided for @settingsLockBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Protects Shelf. Your files still show in the gallery and music apps.'**
+  String get settingsLockBody;
+
+  /// No description provided for @lockUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up a screen lock on your device first'**
+  String get lockUnavailable;
+
+  /// No description provided for @settingsPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy'**
+  String get settingsPrivacy;
+
+  /// No description provided for @settingsPlayback.
+  ///
+  /// In en, this message translates to:
+  /// **'Playback'**
+  String get settingsPlayback;
+
+  /// No description provided for @settingsLockDesktop.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock with Windows Hello'**
+  String get settingsLockDesktop;
+
+  /// No description provided for @lockAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock after'**
+  String get lockAfter;
+
+  /// No description provided for @lockNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Immediately'**
+  String get lockNow;
+
+  /// No description provided for @lockMinute.
+  ///
+  /// In en, this message translates to:
+  /// **'1 min'**
+  String get lockMinute;
+
+  /// No description provided for @lockFive.
+  ///
+  /// In en, this message translates to:
+  /// **'5 min'**
+  String get lockFive;
+
+  /// No description provided for @unlockHello.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock with Windows Hello'**
+  String get unlockHello;
+
+  /// No description provided for @unlockFingerprint.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock with fingerprint'**
+  String get unlockFingerprint;
+
+  /// No description provided for @settingsLockGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock'**
+  String get settingsLockGroup;
+
+  /// No description provided for @settingsQuickAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick add'**
+  String get settingsQuickAdd;
+
+  /// No description provided for @settingsBubble.
+  ///
+  /// In en, this message translates to:
+  /// **'Floating bubble'**
+  String get settingsBubble;
+
+  /// No description provided for @settingsBubbleBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A small button over other apps. Tap it to download a link.'**
+  String get settingsBubbleBody;
+
+  /// No description provided for @bubblePermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow \"Display over other apps\" for Shelf, then turn the bubble on again.'**
+  String get bubblePermission;
+
+  /// No description provided for @settingsTile.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to Quick Settings'**
+  String get settingsTile;
+
+  /// No description provided for @settingsTileBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A \"Download a link\" tile in the notification shade.'**
+  String get settingsTileBody;
+
+  /// No description provided for @videoFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'This video can\'t be played here.'**
+  String get videoFailed;
+
+  /// No description provided for @seekForward10.
+  ///
+  /// In en, this message translates to:
+  /// **'Forward 10 seconds'**
+  String get seekForward10;
+
+  /// No description provided for @skip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get skip;
+
+  /// No description provided for @onbStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get onbStart;
+
+  /// No description provided for @onb1Title.
+  ///
+  /// In en, this message translates to:
+  /// **'Your own media shelf'**
+  String get onb1Title;
+
+  /// No description provided for @onb1Body.
+  ///
+  /// In en, this message translates to:
+  /// **'Shelf downloads audio and video from direct links and keeps them in one library, offline.'**
+  String get onb1Body;
+
+  /// No description provided for @onb2Title.
+  ///
+  /// In en, this message translates to:
+  /// **'Share a link to Shelf'**
+  String get onb2Title;
+
+  /// No description provided for @onb2Body.
+  ///
+  /// In en, this message translates to:
+  /// **'In any app, tap Share and pick Shelf. Or paste the link on the home screen.'**
+  String get onb2Body;
+
+  /// No description provided for @onb2TitleDesktop.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste and it\'s on the shelf'**
+  String get onb2TitleDesktop;
+
+  /// No description provided for @onb2BodyDesktop.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy a link anywhere, then press Ctrl+V in Shelf. Or press Ctrl+Alt+D from any app.'**
+  String get onb2BodyDesktop;
+
+  /// No description provided for @onb3Title.
+  ///
+  /// In en, this message translates to:
+  /// **'Add even faster'**
+  String get onb3Title;
+
+  /// No description provided for @onb3Body.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on the floating bubble or add the Quick Settings tile. You can change this later in Settings.'**
+  String get onb3Body;
+
+  /// No description provided for @onb3BodyDesktop.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep Shelf in the tray when you close the window, so downloads keep going.'**
+  String get onb3BodyDesktop;
+
+  /// No description provided for @onb3KeepTray.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep in tray when closed'**
+  String get onb3KeepTray;
+
+  /// No description provided for @trayOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Shelf'**
+  String get trayOpen;
+
+  /// No description provided for @trayAddLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Download a link'**
+  String get trayAddLink;
+
+  /// No description provided for @trayQuit.
+  ///
+  /// In en, this message translates to:
+  /// **'Quit Shelf'**
+  String get trayQuit;
+
+  /// No description provided for @err_siteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t get the video from this site.'**
+  String get err_siteFailed;
+
+  /// No description provided for @act_siteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'It may be private or removed. Try again, or update the site engine in Settings.'**
+  String get act_siteFailed;
+
+  /// No description provided for @aboutDeveloperLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Developer'**
+  String get aboutDeveloperLabel;
+
+  /// No description provided for @aboutFree.
+  ///
+  /// In en, this message translates to:
+  /// **'A free project for everyone. No ads, no accounts, no tracking.'**
+  String get aboutFree;
+
+  /// No description provided for @siteAudioOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio only'**
+  String get siteAudioOnly;
+
+  /// No description provided for @siteBestVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Video · best quality'**
+  String get siteBestVideo;
+
+  /// No description provided for @siteKbps.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} kbps'**
+  String siteKbps(String n);
+
+  /// No description provided for @formatAudioOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio only'**
+  String get formatAudioOnly;
+
+  /// No description provided for @siteEngine.
+  ///
+  /// In en, this message translates to:
+  /// **'Site downloads'**
+  String get siteEngine;
+
+  /// No description provided for @siteEngineBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Lets Shelf download from YouTube, Facebook, Instagram, TikTok and more. Update it if a site stops working.'**
+  String get siteEngineBody;
+
+  /// No description provided for @siteEngineUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Update'**
+  String get siteEngineUpdate;
+
+  /// No description provided for @siteEngineGet.
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get siteEngineGet;
+
+  /// No description provided for @siteEngineUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Site engine updated'**
+  String get siteEngineUpdated;
+
+  /// No description provided for @siteEngineUpToDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Site engine is up to date'**
+  String get siteEngineUpToDate;
+
+  /// No description provided for @siteEngineFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t update. Try again later.'**
+  String get siteEngineFailed;
+
+  /// No description provided for @siteEngineMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Not installed'**
+  String get siteEngineMissing;
+
+  /// No description provided for @siteEngineVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Version {v}'**
+  String siteEngineVersion(String v);
+
+  /// No description provided for @siteUpdateRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Update site engine and try again'**
+  String get siteUpdateRetry;
+
+  /// No description provided for @siteEngineBroken.
+  ///
+  /// In en, this message translates to:
+  /// **'Not working'**
+  String get siteEngineBroken;
+
+  /// No description provided for @siteEngineChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking…'**
+  String get siteEngineChecking;
+
+  /// No description provided for @storageLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Shelf {used} · {free} free'**
+  String storageLine(String used, String free);
+
+  /// No description provided for @storageUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Shelf {used}'**
+  String storageUsed(String used);
+
+  /// No description provided for @playingFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Playing from'**
+  String get playingFrom;
+
+  /// No description provided for @fromLibraryAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Library · Audio'**
+  String get fromLibraryAudio;
+
+  /// No description provided for @fromLibraryVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Library · Video as audio'**
+  String get fromLibraryVideo;
+
+  /// No description provided for @repeatOne.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat'**
+  String get repeatOne;
+
+  /// No description provided for @shuffle.
+  ///
+  /// In en, this message translates to:
+  /// **'Shuffle'**
+  String get shuffle;
+
+  /// No description provided for @sleepShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleep {time}'**
+  String sleepShort(String time);
+
+  /// No description provided for @playerFootnote.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeps playing in the background and on the lock screen · resumes from {pos} if you close it'**
+  String playerFootnote(String pos);
+
+  /// No description provided for @minimizePlayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Minimize player'**
+  String get minimizePlayer;
+
+  /// No description provided for @positionOf.
+  ///
+  /// In en, this message translates to:
+  /// **'{pos} of {dur}'**
+  String positionOf(String pos, String dur);
+
+  /// No description provided for @downloadedWhen.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloaded {when}'**
+  String downloadedWhen(String when);
+
+  /// No description provided for @continueAsAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue as audio'**
+  String get continueAsAudio;
+
+  /// No description provided for @lockControls.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock screen'**
+  String get lockControls;
+
+  /// No description provided for @unlockControls.
+  ///
+  /// In en, this message translates to:
+  /// **'Long-press to unlock'**
+  String get unlockControls;
+
+  /// No description provided for @rotate.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate'**
+  String get rotate;
+
+  /// No description provided for @fillScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill screen'**
+  String get fillScreen;
+
+  /// No description provided for @fitScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Fit screen'**
+  String get fitScreen;
+
+  /// No description provided for @volume.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume'**
+  String get volume;
+
+  /// No description provided for @brightness.
+  ///
+  /// In en, this message translates to:
+  /// **'Brightness'**
+  String get brightness;
+
+  /// No description provided for @seconds10.
+  ///
+  /// In en, this message translates to:
+  /// **'{sign}10 s'**
+  String seconds10(String sign);
+
+  /// No description provided for @swipeToClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe to close'**
+  String get swipeToClose;
+
+  /// No description provided for @failedShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get failedShort;
+
+  /// No description provided for @navPlayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Player'**
+  String get navPlayer;
+
+  /// No description provided for @seekPosition.
+  ///
+  /// In en, this message translates to:
+  /// **'Playback position'**
+  String get seekPosition;
+
+  /// No description provided for @checkStep1.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening the link…'**
+  String get checkStep1;
+
+  /// No description provided for @checkStep2.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading the page…'**
+  String get checkStep2;
+
+  /// No description provided for @checkStep3.
+  ///
+  /// In en, this message translates to:
+  /// **'Looking for available qualities…'**
+  String get checkStep3;
+
+  /// No description provided for @checkStep4.
+  ///
+  /// In en, this message translates to:
+  /// **'Almost there, some sites take a moment…'**
+  String get checkStep4;
+
+  /// No description provided for @checkTip1.
+  ///
+  /// In en, this message translates to:
+  /// **'You can download audio only from any video.'**
+  String get checkTip1;
+
+  /// No description provided for @checkTip2.
+  ///
+  /// In en, this message translates to:
+  /// **'Share a link from any app to Shelf and it downloads right away.'**
+  String get checkTip2;
+
+  /// No description provided for @checkTip3.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloads keep going when you close the app.'**
+  String get checkTip3;
+
+  /// No description provided for @checkTip4.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything you download stays with you offline.'**
+  String get checkTip4;
+
+  /// No description provided for @reportGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Problem report'**
+  String get reportGroup;
+
+  /// No description provided for @reportNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No problems recorded. If the app stops suddenly, the reason is saved here.'**
+  String get reportNone;
+
+  /// No description provided for @reportFound.
+  ///
+  /// In en, this message translates to:
+  /// **'The reason was saved the last time the app stopped. Copy it and send it to the developer.'**
+  String get reportFound;
+
+  /// No description provided for @reportCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy report'**
+  String get reportCopy;
+
+  /// No description provided for @reportClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get reportClear;
+
+  /// No description provided for @settingsCatcher.
+  ///
+  /// In en, this message translates to:
+  /// **'Shelf catches the link itself'**
+  String get settingsCatcher;
+
+  /// No description provided for @settingsCatcherBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional. In YouTube, Facebook, Instagram: press Share then “Copy link” and Shelf pops up with the link inside. Needs the Accessibility permission.'**
+  String get settingsCatcherBody;
+
+  /// No description provided for @settingsCatcherOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On. Press Share then “Copy link” in any app and Shelf pops up with the link inside.'**
+  String get settingsCatcherOn;
+
+  /// No description provided for @settingsCatcherHow.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose “Shelf link catcher” and turn it on. If it is locked: App info, the three dots, “Allow restricted settings”.'**
+  String get settingsCatcherHow;
+
+  /// No description provided for @browserTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Browser'**
+  String get browserTitle;
+
+  /// No description provided for @browserHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Type a site address or search'**
+  String get browserHint;
+
+  /// No description provided for @browserStartTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the site and play the video'**
+  String get browserStartTitle;
+
+  /// No description provided for @browserStartBody.
+  ///
+  /// In en, this message translates to:
+  /// **'As soon as a video or audio plays, the download button below lights up.'**
+  String get browserStartBody;
+
+  /// No description provided for @browserFoundTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What do you want to download?'**
+  String get browserFoundTitle;
+
+  /// No description provided for @browserPlaying.
+  ///
+  /// In en, this message translates to:
+  /// **'Playing now'**
+  String get browserPlaying;
+
+  /// No description provided for @browserVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Video'**
+  String get browserVideo;
+
+  /// No description provided for @browserAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio'**
+  String get browserAudio;
+
+  /// No description provided for @browserThisPage.
+  ///
+  /// In en, this message translates to:
+  /// **'This page'**
+  String get browserThisPage;
+
+  /// No description provided for @browserThisPageBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Shelf looks for the video in it'**
+  String get browserThisPageBody;
+
+  /// No description provided for @browserOpenPlayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the player alone'**
+  String get browserOpenPlayer;
+
+  /// No description provided for @browserOpenPlayerBody.
+  ///
+  /// In en, this message translates to:
+  /// **'If the video was not caught, open it here and play it again'**
+  String get browserOpenPlayerBody;
+
+  /// No description provided for @browserNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing caught yet. Play the video first.'**
+  String get browserNothing;
+
+  /// No description provided for @navBrowser.
+  ///
+  /// In en, this message translates to:
+  /// **'Browser'**
+  String get navBrowser;
+
+  /// No description provided for @browserHero.
+  ///
+  /// In en, this message translates to:
+  /// **'Where to?'**
+  String get browserHero;
+
+  /// No description provided for @browserHeroBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Open any site, play the video, download it in one tap.'**
+  String get browserHeroBody;
+
+  /// No description provided for @browserQuick.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick sites'**
+  String get browserQuick;
+
+  /// No description provided for @browserHowTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How does it work?'**
+  String get browserHowTitle;
+
+  /// No description provided for @browserHowBody.
+  ///
+  /// In en, this message translates to:
+  /// **'As soon as a video or audio plays on the page, the download button lights up and takes the very file that is playing.'**
+  String get browserHowBody;
+
+  /// No description provided for @browserPrivateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Always private'**
+  String get browserPrivateTitle;
+
+  /// No description provided for @browserPrivateBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Shelf keeps no history. The page and your sign-ins stay until you close the app, then everything is wiped.'**
+  String get browserPrivateBody;
+
+  /// No description provided for @browserPrivateShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Private browsing: no history. Everything is wiped when you close the app.'**
+  String get browserPrivateShort;
+
+  /// No description provided for @browserClearNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear now'**
+  String get browserClearNow;
+
+  /// No description provided for @browserCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything cleared'**
+  String get browserCleared;
+
+  /// No description provided for @browserCaught.
+  ///
+  /// In en, this message translates to:
+  /// **'Caught {n}'**
+  String browserCaught(Object n);
+
+  /// No description provided for @browserPlayingNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Playing now: {name}'**
+  String browserPlayingNow(Object name);
+
+  /// No description provided for @browserDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get browserDownload;
+
+  /// No description provided for @browserPickHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tick what you want.'**
+  String get browserPickHint;
+
+  /// No description provided for @browserSelectAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Select all'**
+  String get browserSelectAll;
+
+  /// No description provided for @browserSelectNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all'**
+  String get browserSelectNone;
+
+  /// No description provided for @browserDownloadSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Download selected ({n})'**
+  String browserDownloadSelected(Object n);
+
+  /// No description provided for @browserWholePage.
+  ///
+  /// In en, this message translates to:
+  /// **'This whole page'**
+  String get browserWholePage;
+
+  /// No description provided for @browserMenuTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Browser options'**
+  String get browserMenuTitle;
+
+  /// No description provided for @browserDesktop.
+  ///
+  /// In en, this message translates to:
+  /// **'Desktop mode'**
+  String get browserDesktop;
+
+  /// No description provided for @browserDesktopBody.
+  ///
+  /// In en, this message translates to:
+  /// **'For sites that hide the video on phones'**
+  String get browserDesktopBody;
+
+  /// No description provided for @browserReload.
+  ///
+  /// In en, this message translates to:
+  /// **'Reload page'**
+  String get browserReload;
+
+  /// No description provided for @browserCopyPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy page link'**
+  String get browserCopyPage;
+
+  /// No description provided for @browserBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get browserBack;
+
+  /// No description provided for @browserOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Options'**
+  String get browserOptions;
+
+  /// No description provided for @browserDownloadVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Download video'**
+  String get browserDownloadVideo;
+
+  /// No description provided for @browserDownloadAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Download audio'**
+  String get browserDownloadAudio;
+
+  /// No description provided for @browserCopyLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy link'**
+  String get browserCopyLink;
+
+  /// No description provided for @browserOpenLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Open link'**
+  String get browserOpenLink;
+
+  /// No description provided for @browserAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} added to downloads'**
+  String browserAdded(Object n);
+
+  /// No description provided for @browserAddFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} did not work'**
+  String browserAddFailed(Object n);
+
+  /// No description provided for @browserStream.
+  ///
+  /// In en, this message translates to:
+  /// **'Stream'**
+  String get browserStream;
+
+  /// No description provided for @browserImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Image'**
+  String get browserImage;
+
+  /// No description provided for @browserLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Link'**
+  String get browserLink;
+
+  /// No description provided for @browserOpenInShelf.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in Shelf browser'**
+  String get browserOpenInShelf;
+
+  /// No description provided for @browserGo.
+  ///
+  /// In en, this message translates to:
+  /// **'Go'**
+  String get browserGo;
+
+  /// No description provided for @greetMorning.
+  ///
+  /// In en, this message translates to:
+  /// **'Good morning'**
+  String get greetMorning;
+
+  /// No description provided for @greetDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Good afternoon'**
+  String get greetDay;
+
+  /// No description provided for @greetEvening.
+  ///
+  /// In en, this message translates to:
+  /// **'Good evening'**
+  String get greetEvening;
+
+  /// No description provided for @sidebarCollapse.
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse sidebar'**
+  String get sidebarCollapse;
+
+  /// No description provided for @sidebarExpand.
+  ///
+  /// In en, this message translates to:
+  /// **'Expand sidebar'**
+  String get sidebarExpand;
+
+  /// No description provided for @developerName.
+  ///
+  /// In en, this message translates to:
+  /// **'Eng. Mohamad Nour Aldeeb'**
+  String get developerName;
+
+  /// No description provided for @sidebarAddLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Download a link'**
+  String get sidebarAddLink;
+
+  /// No description provided for @sidebarBrowse.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse'**
+  String get sidebarBrowse;
+
+  /// No description provided for @developerRole.
+  ///
+  /// In en, this message translates to:
+  /// **'Software Engineer'**
+  String get developerRole;
+
+  /// No description provided for @contactMe.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact me'**
+  String get contactMe;
+
+  /// No description provided for @formatImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Image'**
+  String get formatImage;
+
+  /// No description provided for @formatFile.
+  ///
+  /// In en, this message translates to:
+  /// **'File'**
+  String get formatFile;
+
+  /// No description provided for @filterFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Files'**
+  String get filterFiles;
+
+  /// No description provided for @noFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'No pictures or files yet'**
+  String get noFiles;
+
+  /// No description provided for @browserDownloadImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Download image'**
+  String get browserDownloadImage;
+
+  /// No description provided for @browserDownloadFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Download file'**
+  String get browserDownloadFile;
+
+  /// No description provided for @storageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your shelf'**
+  String get storageTitle;
+
+  /// No description provided for @storageSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} files · {video} video · {audio} audio'**
+  String storageSummary(Object audio, Object count, Object video);
+
+  /// No description provided for @storageFree.
+  ///
+  /// In en, this message translates to:
+  /// **'{free} free'**
+  String storageFree(Object free);
+
+  /// No description provided for @storageVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Video {size}'**
+  String storageVideo(Object size);
+
+  /// No description provided for @storageAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio {size}'**
+  String storageAudio(Object size);
+
+  /// No description provided for @storageFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Pictures & files {size}'**
+  String storageFiles(Object size);
+
+  /// No description provided for @saveLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved to'**
+  String get saveLocation;
+
+  /// No description provided for @designedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Design & development'**
+  String get designedBy;
+
+  /// No description provided for @madeBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Made with ♥ by {name}'**
+  String madeBy(Object name);
+
+  /// No description provided for @aboutAndLicenses.
+  ///
+  /// In en, this message translates to:
+  /// **'About & licenses'**
+  String get aboutAndLicenses;
+
+  /// No description provided for @settingsMore.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get settingsMore;
+
+  /// No description provided for @developerInitial.
+  ///
+  /// In en, this message translates to:
+  /// **'M'**
+  String get developerInitial;
+
+  /// No description provided for @settingsTheme.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme'**
+  String get settingsTheme;
+
+  /// No description provided for @convertToAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Convert to audio (new copy)'**
+  String get convertToAudio;
+
+  /// No description provided for @convertingToAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Taking the sound out of the video…'**
+  String get convertingToAudio;
+
+  /// No description provided for @convertDone.
+  ///
+  /// In en, this message translates to:
+  /// **'The audio copy is in your library'**
+  String get convertDone;
+
+  /// No description provided for @convertFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t take the sound out of this video'**
+  String get convertFailed;
+
+  /// No description provided for @audioCopyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{title} (audio)'**
+  String audioCopyTitle(Object title);
+
+  /// No description provided for @saveFolderDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Default (organized)'**
+  String get saveFolderDefault;
+
+  /// No description provided for @saveFolderDefaultBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Video in your Movies folder and audio in Music, each in a Shelf folder'**
+  String get saveFolderDefaultBody;
+
+  /// No description provided for @saveFolderCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'A folder you choose'**
+  String get saveFolderCustom;
+
+  /// No description provided for @saveFolderCustomDesktop.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick any folder on this computer; it\'s created if missing'**
+  String get saveFolderCustomDesktop;
+
+  /// No description provided for @saveFolderCustomAndroid.
+  ///
+  /// In en, this message translates to:
+  /// **'Type a folder name; it\'s created inside Download if missing'**
+  String get saveFolderCustomAndroid;
+
+  /// No description provided for @saveFolderChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Use this folder'**
+  String get saveFolderChoose;
+
+  /// No description provided for @saveFolderChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get saveFolderChange;
+
+  /// No description provided for @saveFolderName.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder name'**
+  String get saveFolderName;
+
+  /// No description provided for @saveFolderCantWrite.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t write to this folder. Pick another one.'**
+  String get saveFolderCantWrite;
+
+  /// No description provided for @saveFolderPerPlatform.
+  ///
+  /// In en, this message translates to:
+  /// **'A folder per platform'**
+  String get saveFolderPerPlatform;
+
+  /// No description provided for @saveFolderPerPlatformBody.
+  ///
+  /// In en, this message translates to:
+  /// **'YouTube apart from Instagram, with video and audio each in its own place'**
+  String get saveFolderPerPlatformBody;
+
+  /// No description provided for @saveFolderNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Applies to new downloads. Files you already have stay where they are.'**
+  String get saveFolderNote;
+}
+
+class _SDelegate extends LocalizationsDelegate<S> {
+  const _SDelegate();
+
+  @override
+  Future<S> load(Locale locale) {
+    return SynchronousFuture<S>(lookupS(locale));
+  }
+
+  @override
+  bool isSupported(Locale locale) =>
+      <String>['ar', 'en'].contains(locale.languageCode);
+
+  @override
+  bool shouldReload(_SDelegate old) => false;
+}
+
+S lookupS(Locale locale) {
+  // Lookup logic when only language code is specified.
+  switch (locale.languageCode) {
+    case 'ar':
+      return SAr();
+    case 'en':
+      return SEn();
+  }
+
+  throw FlutterError(
+    'S.delegate failed to load unsupported locale "$locale". This is likely '
+    'an issue with the localizations generation tool. Please file an issue '
+    'on GitHub with a reproducible sample app and the gen-l10n configuration '
+    'that was used.',
+  );
+}

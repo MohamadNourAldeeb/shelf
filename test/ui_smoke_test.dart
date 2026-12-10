@@ -1,0 +1,278 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shelf/app/app.dart';
+import 'package:shelf/app/library_controller.dart';
+import 'package:shelf/app/services.dart';
+import 'package:shelf/data/database.dart';
+import 'package:shelf/data/item_repository.dart';
+import 'package:shelf/data/models.dart';
+import 'package:shelf/data/settings.dart';
+import 'package:shelf/engine/download_engine.dart';
+import 'package:shelf/player/player_controller.dart';
+import 'package:shelf/ui/home/home_screen.dart';
+import 'package:shelf/ui/settings/settings_screen.dart';
+
+import 'helpers.dart';
+
+/// Renders every main screen in Arabic and English, phone and desktop
+/// widths, light and dark, and fails on any layout or build error.
+void main() {
+  late Directory tmp;
+  late Services services;
+
+  Future<void> boot(
+    WidgetTester tester, {
+    required AppLanguage lang,
+    required Size size,
+    ThemeMode theme = ThemeMode.dark,
+    bool withData = true,
+    bool onboarded = true,
+  }) async {
+    await tester.runAsync(() async {
+      tmp = await Directory.systemTemp.createTemp('shelf_ui');
+      final db = await openShelfDatabase(path: '${tmp.path}/ui.db');
+      final settings = await Settings.load(db);
+      settings.language = lang;
+      settings.themeMode = theme;
+      settings.onboarded = onboarded;
+      final repo = ItemRepository(db);
+      final bridge = FakeBridge(tmp);
+      final engine = DownloadEngine(
+        repo: repo,
+        settings: settings,
+        bridge: bridge,
+      );
+      if (withData) {
+        final now = DateTime.now();
+        final f = File('${tmp.path}/x.mp3')..writeAsBytesSync([1, 2, 3]);
+        for (var i = 0; i < 4; i++) {
+          await repo.insert(
+            Item(
+              url: 'https://example.com/محاضرة-$i.mp3',
+              normalizedUrl: 'https://example.com/$i',
+              title: i.isEven ? 'محاضرة الفيزياء $i' : 'Lecture $i',
+              extension: i.isEven ? 'mp3' : 'mp4',
+              kind: i.isEven ? MediaKind.audio : MediaKind.video,
+              state: DownloadState.completed,
+              totalBytes: 27400000,
+              downloadedBytes: 27400000,
+              mediaRef: f.path,
+              durationMs: 754000,
+              createdAt: now,
+              completedAt: now.subtract(Duration(days: i)),
+              queueOrder: i.toDouble(),
+            ),
+          );
+        }
+        await repo.insert(
+          Item(
+            url: 'https://example.com/fail.mp4',
+            normalizedUrl: 'https://example.com/fail.mp4',
+            title: 'failed one',
+            extension: 'mp4',
+            kind: MediaKind.video,
+            state: DownloadState.failed,
+            errorCode: null,
+            createdAt: now,
+            queueOrder: 10,
+          ),
+        );
+        await repo.insert(
+          Item(
+            url: 'https://example.com/p.mp4',
+            normalizedUrl: 'https://example.com/p.mp4',
+            title: 'paused one',
+            extension: 'mp4',
+            kind: MediaKind.video,
+            state: DownloadState.paused,
+            totalBytes: 100000000,
+            downloadedBytes: 40000000,
+            createdAt: now,
+            queueOrder: 11,
+          ),
+        );
+      }
+      await engine.init();
+      final library = LibraryController(
+        repo: repo,
+        settings: settings,
+        bridge: bridge,
+        engine: engine,
+      );
+      await library.refresh();
+      services = Services.app(
+        repo: repo,
+        settings: settings,
+        bridge: bridge,
+        engine: engine,
+        player: PlayerController(
+          repo: repo,
+          bridge: bridge,
+          settings: settings,
+        ),
+        library: library,
+      );
+    });
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    await tester.pumpWidget(ShelfApp(services: services));
+    await tester.pump(const Duration(milliseconds: 500));
+  }
+
+  tearDown(() async {
+    services.engine.dispose();
+  });
+
+  for (final lang in [AppLanguage.ar, AppLanguage.en]) {
+    for (final (name, size) in [
+      ('phone', const Size(400, 860)),
+      ('desktop', const Size(1280, 800)),
+    ]) {
+      for (final theme in [ThemeMode.dark, ThemeMode.light]) {
+        testWidgets(
+          'home, library, settings render · ${lang.name} · $name · ${theme.name}',
+          (tester) async {
+            await boot(tester, lang: lang, size: size, theme: theme);
+            final e0 = tester.takeException();
+            if (e0 != null) debugDumpApp();
+            expect(e0, isNull);
+            expect(find.byType(HomeScreen), findsOneWidget);
+
+            // Library
+            final libLabel = lang == AppLanguage.ar ? 'المكتبة' : 'Library';
+            await tester.tap(find.text(libLabel).first);
+            await tester.pump(const Duration(milliseconds: 600));
+            expect(tester.takeException(), isNull);
+            expect(
+              find.textContaining(
+                lang == AppLanguage.ar ? 'محاضرة' : 'Lecture',
+              ),
+              findsWidgets,
+            );
+
+            // Settings
+            if (name == 'phone') {
+              await tester.tap(find.byIcon(Icons.tune_rounded).last);
+              await tester.pump();
+            } else {
+              await tester.tap(
+                find
+                    .text(lang == AppLanguage.ar ? 'الإعدادات' : 'Settings')
+                    .first,
+              );
+            }
+            await tester.pump(const Duration(milliseconds: 600));
+            expect(tester.takeException(), isNull);
+            expect(find.byType(SettingsScreen), findsWidgets);
+            expect(
+              find.text(
+                lang == AppLanguage.ar ? 'التنزيل على' : 'Download over',
+              ),
+              findsWidgets,
+            );
+            tester.view.reset();
+          },
+        );
+      }
+    }
+  }
+
+  // Screenshots for eyeballing against the design: SHELF_SHOTS=1 flutter test --update-goldens
+  testWidgets('screenshots', skip: Platform.environment['SHELF_SHOTS'] == null, (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      for (final w in ['400', '500', '600', '700']) {
+        final l = FontLoader('Cairo')
+          ..addFont(
+            File('assets/fonts/Cairo-$w.ttf')
+                .readAsBytes()
+                .then((b) => b.buffer.asByteData()),
+          );
+        await l.load();
+      }
+      final icons = FontLoader('MaterialIcons')
+        ..addFont(
+          File(
+            '${Platform.environment['FLUTTER_ROOT'] ?? '/home/claude/flutter-sdk'}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+          ).readAsBytes().then((b) => b.buffer.asByteData()),
+        );
+      await icons.load();
+    });
+    await boot(tester, lang: AppLanguage.ar, size: const Size(400, 860));
+    await tester.pump(const Duration(seconds: 2));
+    await expectLater(
+      find.byType(ShelfApp),
+      matchesGoldenFile('shots/home.png'),
+    );
+    await tester.tap(find.text('المكتبة').first);
+    await tester.pump(const Duration(seconds: 2));
+    await expectLater(
+      find.byType(ShelfApp),
+      matchesGoldenFile('shots/library.png'),
+    );
+    await tester.tap(find.byIcon(Icons.tune_rounded).last);
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 300)),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    await expectLater(
+      find.byType(ShelfApp),
+      matchesGoldenFile('shots/settings.png'),
+    );
+    tester.view.reset();
+  });
+
+  testWidgets('empty state and invalid link error', (tester) async {
+    await boot(
+      tester,
+      lang: AppLanguage.ar,
+      size: const Size(400, 860),
+      withData: false,
+    );
+    expect(find.text('الصق بـ Ctrl+V بأي مكان بالنافذة'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, 'not a link');
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.download_rounded).first);
+    await tester.pump();
+    expect(find.text('هاد مو رابط'), findsOneWidget);
+    tester.view.reset();
+  });
+
+  for (final (name, size) in [
+    ('phone', const Size(400, 860)),
+    ('desktop', const Size(1280, 800)),
+  ]) {
+    testWidgets('onboarding: three steps, then home · $name', (tester) async {
+      await boot(
+        tester,
+        lang: AppLanguage.ar,
+        size: size,
+        withData: false,
+        onboarded: false,
+      );
+      expect(find.text('رفّك الخاص للصوت والفيديو'), findsOneWidget);
+      for (var i = 0; i < 2; i++) {
+        await tester.tap(find.text('التالي'));
+        for (var f = 0; f < 10; f++) {
+          await tester.pump(const Duration(milliseconds: 60));
+        }
+        expect(tester.takeException(), isNull);
+      }
+      expect(find.text('زيد السرعة'), findsOneWidget);
+      await tester.tap(find.text('يلا نبلّش'));
+      for (var f = 0; f < 10; f++) {
+        await tester.pump(const Duration(milliseconds: 60));
+      }
+      expect(services.settings.onboarded, isTrue);
+      expect(find.byType(HomeScreen), findsOneWidget);
+      tester.view.reset();
+    });
+  }
+}

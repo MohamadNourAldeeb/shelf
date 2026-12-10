@@ -1,0 +1,618 @@
+{
+  "@@locale": "en",
+  "appName": "Shelf",
+  "navHome": "Home",
+  "navLibrary": "Library",
+  "navSettings": "Settings",
+  "navAdd": "Download",
+  "heroLine": "What do you want to download today?",
+  "linkHint": "Paste the link here…",
+  "linkHintDesktop": "Paste the link here…",
+  "paste": "Paste",
+  "download": "Download",
+  "notALink": "This isn't a link",
+  "noLinkShared": "No link in what you shared",
+  "clipboardOffer": "You copied a link. Download it?",
+  "dismiss": "Dismiss",
+  "sectionDownloading": "Downloading",
+  "sectionRecent": "Recently on the shelf",
+  "seeAll": "See all",
+  "emptyHomeShare": "Share a link from any app and choose Shelf",
+  "emptyHomeCopy": "Or copy the link and Shelf will offer to download it",
+  "emptyHomeDesktop": "Paste with Ctrl+V anywhere in the window",
+  "statusLine": "{count, plural, =0{Nothing downloading} =1{1 download} other{{count} downloads}} · {speed}",
+  "@statusLine": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "speed": {
+        "type": "String"
+      }
+    }
+  },
+  "statusIdle": "Everything is saved on your device",
+  "progressOf": "{done} of {total}",
+  "@progressOf": {
+    "placeholders": {
+      "done": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "remaining": "{time} left",
+  "@remaining": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingWifi": "Waiting for Wi-Fi",
+  "waitingNetwork": "Waiting for the internet",
+  "queued": "Waiting its turn",
+  "paused": "Paused",
+  "retrying": "Retrying {n}/3 in {time}",
+  "@retrying": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "restartedNote": "The server didn't allow resuming, so it restarted",
+  "cantResume": "Can't resume",
+  "serverLimited": "The server allowed only {n} parts",
+  "@serverLimited": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "pauseItem": "Pause {name}",
+  "@pauseItem": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "resumeItem": "Resume {name}",
+  "@resumeItem": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "retryItem": "Retry {name}",
+  "@retryItem": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cancel": "Cancel",
+  "moveToTop": "Move to top",
+  "copyLink": "Copy link",
+  "copied": "Copied",
+  "pause": "Pause",
+  "resume": "Resume",
+  "pauseAll": "Pause all",
+  "resumeAll": "Resume all",
+  "retry": "Try again",
+  "remove": "Remove",
+  "undo": "Undo",
+  "removed": "Removed",
+  "ok": "OK",
+  "close": "Close",
+  "technicalDetails": "Technical details",
+  "copy": "Copy",
+  "detailHost": "Source",
+  "detailFormat": "Format",
+  "detailResumable": "Resumable",
+  "detailRetries": "Retries",
+  "detailParts": "Parts",
+  "detailSize": "Size",
+  "detailDate": "Added",
+  "detailLink": "Link",
+  "yes": "Yes",
+  "no": "No",
+  "insecure": "Not secure (HTTP)",
+  "partsDone": "{total} parts, {done} finished",
+  "@partsDone": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      },
+      "done": {
+        "type": "String"
+      }
+    }
+  },
+  "partsPausedHint": "Pause the download to change the number of parts",
+  "speedLabel": "Speed",
+  "err_noNetwork": "You're offline",
+  "err_timeout": "The server isn't responding",
+  "err_serverError": "The server had a problem",
+  "err_forbidden": "This link needs access you don't have, or it expired",
+  "err_notFound": "This file is no longer there",
+  "err_linkExpired": "This link has expired",
+  "err_notMedia": "This link is a web page with no audio or video we can download.",
+  "err_storageFull": "Not enough space on your device",
+  "err_fileTooLarge": "This file is larger than Shelf supports",
+  "err_writeFailed": "Couldn't save the file",
+  "err_unknown": "Something went wrong",
+  "act_noNetwork": "It will continue when you're back online",
+  "act_timeout": "Try again in a bit",
+  "act_serverError": "Try again in a bit",
+  "act_forbidden": "Get a fresh link, then try again",
+  "act_notFound": "Remove it from the list",
+  "act_linkExpired": "Share the link again",
+  "act_notMedia": "Remove it from the list",
+  "act_storageFull": "Free up space, then try again",
+  "act_fileTooLarge": "Remove it from the list",
+  "act_writeFailed": "Try again",
+  "act_unknown": "Try again, or copy the details",
+  "probing": "Checking the link…",
+  "probingSlow": "Taking a while…",
+  "formatVideo": "Video",
+  "formatAudio": "Audio",
+  "sizeUnknown": "Size unknown",
+  "parts": "Parts: {n}",
+  "@parts": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "partsHelper": "More parts is usually faster, but some sites slow down or refuse if there are too many",
+  "singlePart": "One part",
+  "singlePartSmall": "One part · small file",
+  "singlePartNoRanges": "This server only allows a single connection",
+  "alreadyHave": "You already have this",
+  "open": "Open",
+  "downloadAgain": "Download again",
+  "alreadyDownloading": "Already downloading",
+  "meteredConfirm": "Download on mobile data ({size})",
+  "@meteredConfirm": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "waitForWifi": "Wait for Wi-Fi",
+  "added": "Added to Shelf",
+  "addedOffline": "Added. It will start when you're online",
+  "editName": "Edit name",
+  "libraryEmptyTitle": "Your library is empty",
+  "libraryEmptyBody": "What you download shows up here",
+  "libraryEmptyAction": "Download your first file",
+  "libraryTotals": "{count, plural, =1{1 file} other{{count} files}} · {size}",
+  "@libraryTotals": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "noResults": "No results for “{q}”",
+  "@noResults": {
+    "placeholders": {
+      "q": {
+        "type": "String"
+      }
+    }
+  },
+  "clearSearch": "Clear search",
+  "searchAll": "Search everything",
+  "noVideos": "No videos yet",
+  "noAudio": "No audio files yet",
+  "filterAll": "All",
+  "filterVideo": "Video",
+  "filterAudio": "Audio",
+  "search": "Search",
+  "searchHint": "Search your library",
+  "sort": "Sort",
+  "sortDate": "Date added",
+  "sortName": "Name",
+  "sortSize": "Size",
+  "sortDuration": "Duration",
+  "selectedCount": "{count} selected",
+  "@selectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "fileMissing": "File missing",
+  "play": "Play",
+  "playAsAudio": "Play as audio",
+  "openWith": "Open in another app",
+  "share": "Share",
+  "showInFolder": "Show in folder",
+  "rename": "Rename",
+  "delete": "Delete",
+  "moreFor": "More options for {name}",
+  "@moreFor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "renameTitle": "Rename",
+  "nameEmpty": "The name is empty",
+  "renameFailed": "Couldn't rename it",
+  "nameExists": "A file with this name already exists",
+  "save": "Save",
+  "deleteTitle": "Delete {name}?",
+  "@deleteTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteAlsoFile": "Also delete the file from my device",
+  "deleteFailed": "Couldn't delete it",
+  "noPlayer": "No app on your device can play this file",
+  "settingsDownloads": "Downloads",
+  "settingsNetwork": "Download over",
+  "netAny": "Any network",
+  "netWifi": "Wi-Fi only",
+  "netUnmetered": "Not on metered connections",
+  "settingsAskLarge": "Ask before downloads over 200 MB on mobile data",
+  "settingsConcurrent": "Simultaneous downloads",
+  "settingsParts": "Download parts",
+  "settingsFormat": "Default format for video links",
+  "formatAsk": "Ask every time",
+  "settingsAppearance": "Appearance",
+  "themeSystem": "Device",
+  "themeDark": "Dark",
+  "themeLight": "Light",
+  "settingsLanguage": "Language",
+  "langSystem": "Device",
+  "settingsAbout": "About Shelf",
+  "aboutPrivacy": "Shelf makes no network requests except the downloads you start and a check for site engine updates every few days.",
+  "aboutVersion": "Version {v}",
+  "@aboutVersion": {
+    "placeholders": {
+      "v": {
+        "type": "String"
+      }
+    }
+  },
+  "licenses": "Open-source licences",
+  "notifBanner": "Notifications are off, so download progress won't show outside the app",
+  "closeTitle": "Downloads in progress",
+  "closeBody": "If you quit, they'll pause and continue when you open Shelf again.",
+  "closeMinimize": "Keep in tray",
+  "closeQuit": "Quit and pause them",
+  "rememberChoice": "Remember my choice",
+  "dropHere": "Drop the link to download it",
+  "selectToSee": "Select a file to see its details",
+  "nowPlaying": "Now playing",
+  "playerSpeed": "Speed",
+  "sleepTimer": "Sleep timer",
+  "sleepOff": "Off",
+  "sleepMinutes": "{n} min",
+  "@sleepMinutes": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "sleepEndOfTrack": "End of track",
+  "previous": "Previous",
+  "next": "Next",
+  "seekBack": "Back 10 seconds",
+  "seekForward": "Forward 30 seconds",
+  "playPause": "Play or pause",
+  "n_active": "Downloads in progress",
+  "n_done": "Finished downloads",
+  "n_failed": "Failed downloads",
+  "n_downloading": "Downloading {count} files",
+  "@n_downloading": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "n_completedTitle": "Downloaded",
+  "n_failedTitle": "Download failed",
+  "n_allPaused": "Downloads paused",
+  "today": "Today",
+  "yesterday": "Yesterday",
+  "daysAgo": "{n} days ago",
+  "@daysAgo": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "lockTitle": "Shelf is locked",
+  "lockBody": "Downloads keep going in the background. Unlock to see your library.",
+  "unlock": "Unlock",
+  "lockReason": "Unlock Shelf?",
+  "settingsLock": "Lock with fingerprint",
+  "settingsLockBody": "Protects Shelf. Your files still show in the gallery and music apps.",
+  "lockUnavailable": "Set up a screen lock on your device first",
+  "settingsPrivacy": "Privacy",
+  "settingsPlayback": "Playback",
+  "settingsLockDesktop": "Lock with Windows Hello",
+  "lockAfter": "Lock after",
+  "lockNow": "Immediately",
+  "lockMinute": "1 min",
+  "lockFive": "5 min",
+  "unlockHello": "Unlock with Windows Hello",
+  "unlockFingerprint": "Unlock with fingerprint",
+  "settingsLockGroup": "Lock",
+  "settingsQuickAdd": "Quick add",
+  "settingsBubble": "Floating bubble",
+  "settingsBubbleBody": "A small button over other apps. Tap it to download a link.",
+  "bubblePermission": "Allow \"Display over other apps\" for Shelf, then turn the bubble on again.",
+  "settingsTile": "Add to Quick Settings",
+  "settingsTileBody": "A \"Download a link\" tile in the notification shade.",
+  "videoFailed": "This video can't be played here.",
+  "seekForward10": "Forward 10 seconds",
+  "skip": "Skip",
+  "onbStart": "Start",
+  "onb1Title": "Your own media shelf",
+  "onb1Body": "Shelf downloads audio and video from direct links and keeps them in one library, offline.",
+  "onb2Title": "Share a link to Shelf",
+  "onb2Body": "In any app, tap Share and pick Shelf. Or paste the link on the home screen.",
+  "onb2TitleDesktop": "Paste and it's on the shelf",
+  "onb2BodyDesktop": "Copy a link anywhere, then press Ctrl+V in Shelf. Or press Ctrl+Alt+D from any app.",
+  "onb3Title": "Add even faster",
+  "onb3Body": "Turn on the floating bubble or add the Quick Settings tile. You can change this later in Settings.",
+  "onb3BodyDesktop": "Keep Shelf in the tray when you close the window, so downloads keep going.",
+  "onb3KeepTray": "Keep in tray when closed",
+  "trayOpen": "Open Shelf",
+  "trayAddLink": "Download a link",
+  "trayQuit": "Quit Shelf",
+  "err_siteFailed": "We couldn't get the video from this site.",
+  "act_siteFailed": "It may be private or removed. Try again, or update the site engine in Settings.",
+  "aboutDeveloperLabel": "Developer",
+  "aboutFree": "A free project for everyone. No ads, no accounts, no tracking.",
+  "siteAudioOnly": "Audio only",
+  "siteBestVideo": "Video · best quality",
+  "siteKbps": "{n} kbps",
+  "@siteKbps": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "formatAudioOnly": "Audio only",
+  "siteEngine": "Site downloads",
+  "siteEngineBody": "Lets Shelf download from YouTube, Facebook, Instagram, TikTok and more. Update it if a site stops working.",
+  "siteEngineUpdate": "Update",
+  "siteEngineGet": "Download",
+  "siteEngineUpdated": "Site engine updated",
+  "siteEngineUpToDate": "Site engine is up to date",
+  "siteEngineFailed": "Couldn't update. Try again later.",
+  "siteEngineMissing": "Not installed",
+  "siteEngineVersion": "Version {v}",
+  "@siteEngineVersion": {
+    "placeholders": {
+      "v": {
+        "type": "String"
+      }
+    }
+  },
+  "siteUpdateRetry": "Update site engine and try again",
+  "siteEngineBroken": "Not working",
+  "siteEngineChecking": "Checking…",
+  "storageLine": "Shelf {used} · {free} free",
+  "@storageLine": {
+    "placeholders": {
+      "used": {
+        "type": "String"
+      },
+      "free": {
+        "type": "String"
+      }
+    }
+  },
+  "storageUsed": "Shelf {used}",
+  "@storageUsed": {
+    "placeholders": {
+      "used": {
+        "type": "String"
+      }
+    }
+  },
+  "playingFrom": "Playing from",
+  "fromLibraryAudio": "Library · Audio",
+  "fromLibraryVideo": "Library · Video as audio",
+  "repeatOne": "Repeat",
+  "shuffle": "Shuffle",
+  "sleepShort": "Sleep {time}",
+  "@sleepShort": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "playerFootnote": "Keeps playing in the background and on the lock screen · resumes from {pos} if you close it",
+  "@playerFootnote": {
+    "placeholders": {
+      "pos": {
+        "type": "String"
+      }
+    }
+  },
+  "minimizePlayer": "Minimize player",
+  "positionOf": "{pos} of {dur}",
+  "@positionOf": {
+    "placeholders": {
+      "pos": {
+        "type": "String"
+      },
+      "dur": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadedWhen": "Downloaded {when}",
+  "@downloadedWhen": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "continueAsAudio": "Continue as audio",
+  "lockControls": "Lock screen",
+  "unlockControls": "Long-press to unlock",
+  "rotate": "Rotate",
+  "fillScreen": "Fill screen",
+  "fitScreen": "Fit screen",
+  "volume": "Volume",
+  "brightness": "Brightness",
+  "seconds10": "{sign}10 s",
+  "@seconds10": {
+    "placeholders": {
+      "sign": {
+        "type": "String"
+      }
+    }
+  },
+  "swipeToClose": "Swipe to close",
+  "failedShort": "Failed",
+  "navPlayer": "Player",
+  "seekPosition": "Playback position",
+  "checkStep1": "Opening the link…",
+  "checkStep2": "Reading the page…",
+  "checkStep3": "Looking for available qualities…",
+  "checkStep4": "Almost there, some sites take a moment…",
+  "checkTip1": "You can download audio only from any video.",
+  "checkTip2": "Share a link from any app to Shelf and it downloads right away.",
+  "checkTip3": "Downloads keep going when you close the app.",
+  "checkTip4": "Everything you download stays with you offline.",
+  "reportGroup": "Problem report",
+  "reportNone": "No problems recorded. If the app stops suddenly, the reason is saved here.",
+  "reportFound": "The reason was saved the last time the app stopped. Copy it and send it to the developer.",
+  "reportCopy": "Copy report",
+  "reportClear": "Clear",
+  "settingsCatcher": "Shelf catches the link itself",
+  "settingsCatcherBody": "Optional. In YouTube, Facebook, Instagram: press Share then “Copy link” and Shelf pops up with the link inside. Needs the Accessibility permission.",
+  "settingsCatcherOn": "On. Press Share then “Copy link” in any app and Shelf pops up with the link inside.",
+  "settingsCatcherHow": "Choose “Shelf link catcher” and turn it on. If it is locked: App info, the three dots, “Allow restricted settings”.",
+  "browserTitle": "Browser",
+  "browserHint": "Type a site address or search",
+  "browserStartTitle": "Open the site and play the video",
+  "browserStartBody": "As soon as a video or audio plays, the download button below lights up.",
+  "browserFoundTitle": "What do you want to download?",
+  "browserPlaying": "Playing now",
+  "browserVideo": "Video",
+  "browserAudio": "Audio",
+  "browserThisPage": "This page",
+  "browserThisPageBody": "Shelf looks for the video in it",
+  "browserOpenPlayer": "Open the player alone",
+  "browserOpenPlayerBody": "If the video was not caught, open it here and play it again",
+  "browserNothing": "Nothing caught yet. Play the video first.",
+  "navBrowser": "Browser",
+  "browserHero": "Where to?",
+  "browserHeroBody": "Open any site, play the video, download it in one tap.",
+  "browserQuick": "Quick sites",
+  "browserHowTitle": "How does it work?",
+  "browserHowBody": "As soon as a video or audio plays on the page, the download button lights up and takes the very file that is playing.",
+  "browserPrivateTitle": "Always private",
+  "browserPrivateBody": "Shelf keeps no history. The page and your sign-ins stay until you close the app, then everything is wiped.",
+  "browserPrivateShort": "Private browsing: no history. Everything is wiped when you close the app.",
+  "browserClearNow": "Clear now",
+  "browserCleared": "Everything cleared",
+  "browserCaught": "Caught {n}",
+  "browserPlayingNow": "Playing now: {name}",
+  "browserDownload": "Download",
+  "browserPickHint": "Tick what you want.",
+  "browserSelectAll": "Select all",
+  "browserSelectNone": "Clear all",
+  "browserDownloadSelected": "Download selected ({n})",
+  "browserWholePage": "This whole page",
+  "browserMenuTitle": "Browser options",
+  "browserDesktop": "Desktop mode",
+  "browserDesktopBody": "For sites that hide the video on phones",
+  "browserReload": "Reload page",
+  "browserCopyPage": "Copy page link",
+  "browserBack": "Back",
+  "browserOptions": "Options",
+  "browserDownloadVideo": "Download video",
+  "browserDownloadAudio": "Download audio",
+  "browserCopyLink": "Copy link",
+  "browserOpenLink": "Open link",
+  "browserAdded": "{n} added to downloads",
+  "browserAddFailed": "{n} did not work",
+  "browserStream": "Stream",
+  "browserImage": "Image",
+  "browserLink": "Link",
+  "browserOpenInShelf": "Open in Shelf browser",
+  "browserGo": "Go",
+  "greetMorning": "Good morning",
+  "greetDay": "Good afternoon",
+  "greetEvening": "Good evening",
+  "sidebarCollapse": "Collapse sidebar",
+  "sidebarExpand": "Expand sidebar",
+  "developerName": "Eng. Mohamad Nour Aldeeb",
+  "sidebarAddLink": "Download a link",
+  "sidebarBrowse": "Browse",
+  "developerRole": "Software Engineer",
+  "contactMe": "Contact me",
+  "formatImage": "Image",
+  "formatFile": "File",
+  "filterFiles": "Files",
+  "noFiles": "No pictures or files yet",
+  "browserDownloadImage": "Download image",
+  "browserDownloadFile": "Download file",
+  "storageTitle": "Your shelf",
+  "storageSummary": "{count} files · {video} video · {audio} audio",
+  "storageFree": "{free} free",
+  "storageVideo": "Video {size}",
+  "storageAudio": "Audio {size}",
+  "storageFiles": "Pictures & files {size}",
+  "saveLocation": "Saved to",
+  "designedBy": "Design & development",
+  "madeBy": "Made with ♥ by {name}",
+  "aboutAndLicenses": "About & licenses",
+  "settingsMore": "More",
+  "developerInitial": "M",
+  "settingsTheme": "Theme",
+  "convertToAudio": "Convert to audio (new copy)",
+  "convertingToAudio": "Taking the sound out of the video…",
+  "convertDone": "The audio copy is in your library",
+  "convertFailed": "Couldn't take the sound out of this video",
+  "audioCopyTitle": "{title} (audio)",
+  "saveFolderDefault": "Default (organized)",
+  "saveFolderDefaultBody": "Video in your Movies folder and audio in Music, each in a Shelf folder",
+  "saveFolderCustom": "A folder you choose",
+  "saveFolderCustomDesktop": "Pick any folder on this computer; it's created if missing",
+  "saveFolderCustomAndroid": "Type a folder name; it's created inside Download if missing",
+  "saveFolderChoose": "Use this folder",
+  "saveFolderChange": "Change",
+  "saveFolderName": "Folder name",
+  "saveFolderCantWrite": "Can't write to this folder. Pick another one.",
+  "saveFolderPerPlatform": "A folder per platform",
+  "saveFolderPerPlatformBody": "YouTube apart from Instagram, with video and audio each in its own place",
+  "saveFolderNote": "Applies to new downloads. Files you already have stay where they are."
+}

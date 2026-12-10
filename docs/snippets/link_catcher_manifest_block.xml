@@ -1,0 +1,14 @@
+        <!-- Optional: lets the bubble read the browser's address bar when tapped. -->
+        <service
+            android:name=".LinkCatcherService"
+            android:exported="true"
+            android:label="@string/link_catcher_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/link_catcher" />
+        </service>
+

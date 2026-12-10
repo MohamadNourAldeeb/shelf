@@ -1,0 +1,454 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:audio_service/audio_service.dart';
+import 'package:audio_session/audio_session.dart';
+import 'package:flutter/foundation.dart';
+import 'package:just_audio/just_audio.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+
+import '../data/item_repository.dart';
+import '../data/models.dart';
+import '../data/settings.dart';
+import '../platform/platform_bridge.dart';
+
+/// In-app audio player with background playback (George's request).
+///
+/// Android: audio_service gives the media notification, lock-screen and
+/// headset controls, and keeps playing when the app is in the background.
+/// Videos can be played "as audio" the same way. Headphones unplugged or a
+/// call coming in pauses playback (just_audio + audio_session).
+/// Windows: plays through media_kit; SMTC/media keys come in a later step.
+class PlayerController extends ChangeNotifier {
+  PlayerController({
+    required this.repo,
+    required this.bridge,
+    required this.settings,
+  });
+
+  final ItemRepository repo;
+  final PlatformBridge bridge;
+  final Settings settings;
+
+  final AudioPlayer player = AudioPlayer(handleInterruptions: true);
+  _ShelfAudioHandler? _handler;
+  List<Item> _queue = [];
+  int _index = -1;
+  Timer? _sleepTimer;
+  Timer? _saveTimer;
+  DateTime? sleepAt;
+  bool sleepAtEndOfTrack = false;
+  final _subs = <StreamSubscription<Object?>>[];
+
+  Item? get current =>
+      _index >= 0 && _index < _queue.length ? _queue[_index] : null;
+  bool get hasNext => shuffle ? _queue.length > 1 : _index < _queue.length - 1;
+  bool get hasPrevious => _index > 0;
+
+  /// Repeat the current file when it ends.
+  bool repeatOne = false;
+
+  /// Pick the next file at random.
+  bool shuffle = false;
+  final _random = math.Random();
+
+  void toggleRepeat() {
+    repeatOne = !repeatOne;
+    notifyListeners();
+  }
+
+  void toggleShuffle() {
+    shuffle = !shuffle;
+    _handler?.broadcast();
+    notifyListeners();
+  }
+
+  /// Where the current file came from: video played as audio or audio.
+  bool get currentIsVideo => current?.kind == MediaKind.video;
+
+  Future<void> init() async {
+    final session = await AudioSession.instance;
+    await session.configure(const AudioSessionConfiguration.music());
+    if (Platform.isAndroid) {
+      _handler = await AudioService.init(
+        builder: () => _ShelfAudioHandler(this),
+        config: const AudioServiceConfig(
+          androidNotificationChannelId: 'app.shelf.playback',
+          androidNotificationChannelName: 'Playback',
+          androidNotificationIcon: 'drawable/ic_stat_shelf',
+          androidStopForegroundOnPause: true,
+          fastForwardInterval: Duration(seconds: 10),
+          rewindInterval: Duration(seconds: 10),
+          notificationColor: ui.Color(0xFF7CF599),
+        ),
+      );
+    }
+    await player.setSpeed(settings.playbackSpeed);
+    _subs.add(
+      player.playerStateStream.listen((s) {
+        if (s.processingState == ProcessingState.completed) _onTrackEnded();
+        _handler?.broadcast();
+        notifyListeners();
+      }),
+    );
+    _subs.add(
+      player.durationStream.listen((d) async {
+        final item = current;
+        if (d != null && item != null && item.durationMs == null) {
+          item.durationMs = d.inMilliseconds;
+          await repo.update(item);
+        }
+        _handler?.setItem(_mediaItem());
+      }),
+    );
+    _subs.add(player.positionStream.listen((_) => notifyListeners()));
+  }
+
+  /// Plays [item] with [queue] (the visible library order) for next/previous.
+  ///
+  /// George's rule: coming back to the song that is already loaded (paused
+  /// or playing) continues it; picking a different song starts it from the
+  /// beginning. [resume] is only for the video "continue as audio" hand-off.
+  Future<void> play(Item item, List<Item> queue, {bool resume = false}) async {
+    final same =
+        current?.id != null &&
+        current!.id == item.id &&
+        player.processingState != ProcessingState.idle;
+    if (same && !resume) {
+      if (!player.playing) unawaited(player.play());
+      notifyListeners();
+      return;
+    }
+    await _savePosition();
+    _queue = queue.isEmpty ? [item] : [...queue];
+    _index = _queue.indexWhere((i) => i.id == item.id);
+    if (_index < 0) {
+      _queue.insert(0, item);
+      _index = 0;
+    }
+    await _load(resume: resume);
+  }
+
+  Future<void> _load({required bool resume}) async {
+    final item = current;
+    if (item == null) return;
+    final uri = Uri.parse(bridge.playableUri(item.mediaRef!));
+    final start =
+        resume &&
+            item.positionMs > 5000 &&
+            (item.durationMs == null ||
+                item.positionMs < item.durationMs! - 5000)
+        ? Duration(milliseconds: item.positionMs)
+        : Duration.zero;
+    await player.setAudioSource(AudioSource.uri(uri), initialPosition: start);
+    _handler?.setItem(_mediaItem());
+    notifyListeners();
+    unawaited(player.play());
+    _saveTimer?.cancel();
+    _saveTimer = Timer.periodic(
+      const Duration(seconds: 5),
+      (_) => _savePosition(),
+    );
+  }
+
+  MediaItem? _mediaItem() {
+    final item = current;
+    if (item == null) return null;
+    return MediaItem(
+      id: '${item.id}',
+      title: item.title,
+      album: 'Shelf',
+      artist: item.host.isEmpty ? 'رفّ' : 'رفّ · ${item.host}',
+      artUri: _artFor(item),
+      duration:
+          player.duration ??
+          (item.durationMs == null
+              ? null
+              : Duration(milliseconds: item.durationMs!)),
+    );
+  }
+
+  // Cover art for the media notification and lock screen. Android tints
+  // the notification from it, so each source gets its own colour (design
+  // "Notifications"). Six small PNGs, drawn once and cached on disk.
+  static const _artColors = [
+    0xFF7CF599,
+    0xFF9DB8FF,
+    0xFFFFC98A,
+    0xFFD3B4FF,
+    0xFF7FE3E0,
+    0xFFFF9F8F,
+  ];
+  final _art = <int, Uri>{};
+  bool _artStarted = false;
+
+  Uri? _artFor(Item item) {
+    if (!Platform.isAndroid) return null;
+    if (!_artStarted) {
+      _artStarted = true;
+      unawaited(_drawArt());
+    }
+    return _art[item.host.hashCode.abs() % _artColors.length];
+  }
+
+  Future<void> _drawArt() async {
+    try {
+      final dir = Directory(
+        p.join((await getApplicationSupportDirectory()).path, 'art'),
+      );
+      await dir.create(recursive: true);
+      for (var i = 0; i < _artColors.length; i++) {
+        final file = File(p.join(dir.path, 'cover$i.png'));
+        if (!file.existsSync()) {
+          const size = 320.0;
+          final rec = ui.PictureRecorder();
+          final canvas = ui.Canvas(rec);
+          final base = ui.Color(_artColors[i]);
+          final rect = const ui.Offset(0, 0) & const ui.Size(size, size);
+          canvas.drawRect(
+            rect,
+            ui.Paint()
+              ..shader = ui.Gradient.linear(
+                const ui.Offset(0, 0),
+                const ui.Offset(size, size),
+                [base, ui.Color.lerp(base, const ui.Color(0xFF000000), 0.45)!],
+              ),
+          );
+          // A simple note: two stems, a beam and two heads.
+          final ink = ui.Paint()
+            ..color = const ui.Color(0xFF14100A)
+            ..strokeWidth = 16
+            ..strokeCap = ui.StrokeCap.round
+            ..style = ui.PaintingStyle.stroke;
+          canvas.drawLine(
+            const ui.Offset(132, 214),
+            const ui.Offset(132, 108),
+            ink,
+          );
+          canvas.drawLine(
+            const ui.Offset(132, 108),
+            const ui.Offset(220, 90),
+            ink,
+          );
+          canvas.drawLine(
+            const ui.Offset(220, 90),
+            const ui.Offset(220, 196),
+            ink,
+          );
+          final fill = ui.Paint()..color = const ui.Color(0xFF14100A);
+          canvas.drawCircle(const ui.Offset(110, 216), 26, fill);
+          canvas.drawCircle(const ui.Offset(198, 198), 26, fill);
+          final image = await rec.endRecording().toImage(
+            size.toInt(),
+            size.toInt(),
+          );
+          final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+          if (bytes == null) continue;
+          await file.writeAsBytes(bytes.buffer.asUint8List(), flush: true);
+        }
+        _art[i] = file.uri;
+      }
+      _handler?.setItem(_mediaItem());
+    } catch (_) {
+      // No art is fine: the notification just uses the default colours.
+    }
+  }
+
+  Future<void> _savePosition() async {
+    final item = current;
+    if (item?.id == null) return;
+    item!.positionMs = player.position.inMilliseconds;
+    // A song opened from outside the library has no row to save into.
+    if (item.id != null) await repo.savePosition(item.id!, item.positionMs);
+  }
+
+  void _onTrackEnded() {
+    final item = current;
+    if (item != null) {
+      item.positionMs = 0;
+      if (item.id != null) repo.savePosition(item.id!, 0);
+    }
+    if (sleepAtEndOfTrack) {
+      cancelSleep();
+      player.pause();
+      return;
+    }
+    if (repeatOne) {
+      player.seek(Duration.zero);
+      player.play();
+    } else if (hasNext) {
+      next();
+    } else {
+      player.pause();
+      player.seek(Duration.zero);
+    }
+  }
+
+  Future<void> toggle() => player.playing ? pause() : player.play();
+
+  Future<void> pause() async {
+    await player.pause();
+    await _savePosition();
+  }
+
+  Future<void> seek(Duration d) => player.seek(d);
+
+  Future<void> seekBy(Duration d) {
+    final dur = player.duration ?? Duration.zero;
+    var target = player.position + d;
+    if (target < Duration.zero) target = Duration.zero;
+    if (dur > Duration.zero && target > dur) target = dur;
+    return player.seek(target);
+  }
+
+  Future<void> next() async {
+    if (!hasNext) return;
+    await _savePosition();
+    if (shuffle) {
+      var j = _random.nextInt(_queue.length - 1);
+      if (j >= _index) j++;
+      _index = j;
+    } else {
+      _index++;
+    }
+    await _load(resume: false);
+  }
+
+  Future<void> previous() async {
+    // Restart the track when more than 3 s in, like every music player.
+    if (player.position > const Duration(seconds: 3) || !hasPrevious) {
+      await player.seek(Duration.zero);
+      return;
+    }
+    await _savePosition();
+    _index--;
+    await _load(resume: false);
+  }
+
+  Future<void> setSpeed(double speed) async {
+    settings.playbackSpeed = speed;
+    await player.setSpeed(speed);
+    notifyListeners();
+  }
+
+  void setSleep(Duration? after, {bool endOfTrack = false}) {
+    cancelSleep();
+    if (endOfTrack) {
+      sleepAtEndOfTrack = true;
+    } else if (after != null) {
+      sleepAt = DateTime.now().add(after);
+      _sleepTimer = Timer(after, () {
+        pause();
+        cancelSleep();
+      });
+    }
+    notifyListeners();
+  }
+
+  void cancelSleep() {
+    _sleepTimer?.cancel();
+    _sleepTimer = null;
+    sleepAt = null;
+    sleepAtEndOfTrack = false;
+    notifyListeners();
+  }
+
+  Future<void> stop() async {
+    await _savePosition();
+    _saveTimer?.cancel();
+    await player.stop();
+    _index = -1;
+    _queue = [];
+    _handler?.setItem(null);
+    notifyListeners();
+  }
+
+  /// Keep the queue in step with library edits (rename, delete).
+  void onItemRemoved(int id) {
+    if (current?.id == id) {
+      stop();
+    } else {
+      final i = _queue.indexWhere((e) => e.id == id);
+      if (i >= 0) {
+        _queue.removeAt(i);
+        if (i < _index) _index--;
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final s in _subs) {
+      s.cancel();
+    }
+    _sleepTimer?.cancel();
+    _saveTimer?.cancel();
+    player.dispose();
+    super.dispose();
+  }
+}
+
+/// Bridges the player to the Android media session (notification,
+/// lock screen, headset buttons, Bluetooth).
+class _ShelfAudioHandler extends BaseAudioHandler with SeekHandler {
+  _ShelfAudioHandler(this.c);
+  final PlayerController c;
+
+  void setItem(MediaItem? item) => mediaItem.add(item);
+
+  void broadcast() {
+    final p = c.player;
+    playbackState.add(
+      PlaybackState(
+        // Same buttons as the design: −10 s, play/pause, +10 s, then
+        // previous/next when there is a queue. They also drive the lock
+        // screen and Bluetooth buttons.
+        controls: [
+          MediaControl.rewind,
+          p.playing ? MediaControl.pause : MediaControl.play,
+          MediaControl.fastForward,
+          if (c.hasPrevious) MediaControl.skipToPrevious,
+          if (c.hasNext) MediaControl.skipToNext,
+          MediaControl.stop,
+        ],
+        systemActions: const {
+          MediaAction.seek,
+          MediaAction.seekForward,
+          MediaAction.seekBackward,
+        },
+        androidCompactActionIndices: const [0, 1, 2],
+        processingState: switch (p.processingState) {
+          ProcessingState.idle => AudioProcessingState.idle,
+          ProcessingState.loading => AudioProcessingState.loading,
+          ProcessingState.buffering => AudioProcessingState.buffering,
+          ProcessingState.ready => AudioProcessingState.ready,
+          ProcessingState.completed => AudioProcessingState.completed,
+        },
+        playing: p.playing,
+        updatePosition: p.position,
+        bufferedPosition: p.bufferedPosition,
+        speed: p.speed,
+      ),
+    );
+  }
+
+  @override
+  Future<void> play() => c.player.play();
+  @override
+  Future<void> pause() => c.pause();
+  @override
+  Future<void> stop() => c.stop();
+  @override
+  Future<void> seek(Duration position) => c.seek(position);
+  @override
+  Future<void> skipToNext() => c.next();
+  @override
+  Future<void> skipToPrevious() => c.previous();
+  @override
+  Future<void> fastForward() => c.seekBy(const Duration(seconds: 10));
+  @override
+  Future<void> rewind() => c.seekBy(const Duration(seconds: -10));
+}

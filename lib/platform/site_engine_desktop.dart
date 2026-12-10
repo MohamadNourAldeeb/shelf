@@ -1,0 +1,215 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+
+import 'platform_bridge.dart';
+
+/// yt-dlp on Windows: `yt-dlp.exe` from the app folder, the app data
+/// folder (downloaded from Settings) or PATH. ffmpeg (for merging video and
+/// audio, and audio extraction) is used if found next to it or on PATH;
+/// without it only single-file qualities are offered.
+class DesktopSiteEngine {
+  final _progress = StreamController<SiteProgress>.broadcast();
+  final _running = <int, Process>{};
+  final _cancelled = <int>{};
+
+  Stream<SiteProgress> get progress => _progress.stream;
+
+  static String get _exeName => Platform.isWindows ? 'yt-dlp.exe' : 'yt-dlp';
+  static String get _ffmpegName => Platform.isWindows ? 'ffmpeg.exe' : 'ffmpeg';
+
+  Future<String> get _dataCopy async =>
+      p.join((await getApplicationSupportDirectory()).path, _exeName);
+
+  Future<String?> _find(String name, {String? extra}) async {
+    final candidates = [
+      ?extra,
+      p.join(p.dirname(Platform.resolvedExecutable), name),
+    ];
+    for (final c in candidates) {
+      if (await File(c).exists()) return c;
+    }
+    try {
+      final r = await Process.run(Platform.isWindows ? 'where' : 'which', [
+        name,
+      ]);
+      if (r.exitCode == 0) {
+        return (r.stdout as String).split(RegExp(r'\r?\n')).first.trim();
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  Future<String?> ytdlp() async => _find(_exeName, extra: await _dataCopy);
+  Future<String?> ffmpeg() async => _find(_ffmpegName);
+
+  Future<String> _require() async {
+    final exe = await ytdlp();
+    if (exe == null) throw SiteEngineException('yt-dlp not installed');
+    return exe;
+  }
+
+  Future<String> info(String url) async {
+    final r = await Process.run(
+      await _require(),
+      ['-J', '--no-playlist', '--no-warnings', url],
+      stdoutEncoding: utf8,
+      stderrEncoding: utf8,
+    );
+    if (r.exitCode != 0) throw SiteEngineException(r.stderr as String);
+    return r.stdout as String;
+  }
+
+  Future<String> download({
+    required int id,
+    required String url,
+    required String format,
+    required String dir,
+    required bool merge,
+    String? infoJsonPath,
+  }) async {
+    final exe = await _require();
+    final ff = await ffmpeg();
+    final extract = format.startsWith('x:');
+    final args = [
+      '-f',
+      extract ? format.substring(2) : format,
+      '-o',
+      p.join(dir, '%(id)s.%(ext)s'),
+      '--no-playlist',
+      '--no-mtime',
+      '--continue',
+      '--newline',
+      '--no-warnings',
+      '-N',
+      '4',
+      '--progress-template',
+      'download:SHELF %(progress.downloaded_bytes)s %(progress.total_bytes)s %(progress.total_bytes_estimate)s %(progress.eta)s',
+      if (ff != null) ...['--ffmpeg-location', ff],
+      if (merge && !extract) ...['--merge-output-format', 'mp4'],
+      if (extract) ...['-x', '--audio-format', 'm4a'],
+      if (infoJsonPath != null) ...['--load-info-json', infoJsonPath] else url,
+    ];
+    _cancelled.remove(id);
+    final proc = await Process.start(exe, args, workingDirectory: dir);
+    _running[id] = proc;
+    final err = StringBuffer();
+    final outDone = proc.stdout
+        .transform(utf8.decoder)
+        .transform(const LineSplitter())
+        .forEach((line) {
+          if (!line.startsWith('SHELF ')) return;
+          final f = line.split(' ');
+          final done = num.tryParse(f[1]);
+          final total = num.tryParse(f[2]) ?? num.tryParse(f[3]);
+          if (done != null && total != null && total > 0) {
+            _progress.add((
+              id: id,
+              fraction: done / total,
+              etaSeconds: int.tryParse(f[4]),
+            ));
+          }
+        });
+    final errDone = proc.stderr.transform(utf8.decoder).forEach(err.write);
+    final code = await proc.exitCode;
+    await Future.wait([outDone, errDone]);
+    _running.remove(id);
+    if (_cancelled.remove(id)) throw SiteCancelled();
+    if (code != 0) throw SiteEngineException(err.toString());
+    final file = await finishedFile(dir);
+    if (file == null) throw SiteEngineException('no output file');
+    return file;
+  }
+
+  Future<void> cancel(int id) async {
+    final proc = _running[id];
+    if (proc == null) return;
+    _cancelled.add(id);
+    if (Platform.isWindows) {
+      // The one-file yt-dlp.exe starts a child process: kill the tree.
+      await Process.run('taskkill', ['/PID', '${proc.pid}', '/T', '/F']);
+    } else {
+      proc.kill();
+    }
+  }
+
+  Future<String?> version() async {
+    final exe = await ytdlp();
+    if (exe == null) return null;
+    final r = await Process.run(exe, ['--version']);
+    return r.exitCode == 0 ? (r.stdout as String).trim() : null;
+  }
+
+  /// Self-update when installed; first install downloads the official
+  /// release from GitHub into the app data folder.
+  Future<SiteUpdate> update() async {
+    try {
+      final exe = await ytdlp();
+      if (exe != null) {
+        final r = await Process.run(
+          exe,
+          ['-U'],
+          stdoutEncoding: utf8,
+          stderrEncoding: utf8,
+        );
+        final out = '${r.stdout}';
+        if (r.exitCode != 0) {
+          throw SiteEngineException(
+            '${r.stderr}'.trim().isEmpty ? out : '${r.stderr}',
+          );
+        }
+        return out.contains('up to date')
+            ? SiteUpdate.upToDate
+            : SiteUpdate.updated;
+      }
+      final target = File(await _dataCopy);
+      await target.parent.create(recursive: true);
+      final client = HttpClient();
+      try {
+        final req = await client.getUrl(
+          Uri.parse(
+            'https://github.com/yt-dlp/yt-dlp/releases/latest/download/$_exeName',
+          ),
+        );
+        final res = await req.close();
+        if (res.statusCode != 200) {
+          throw SiteEngineException('HTTP ${res.statusCode} from GitHub');
+        }
+        final tmp = File('${target.path}.download');
+        await res.pipe(tmp.openWrite());
+        await tmp.rename(target.path);
+      } finally {
+        client.close();
+      }
+      return SiteUpdate.updated;
+    } on SiteEngineException {
+      rethrow;
+    } catch (e) {
+      throw SiteEngineException('$e');
+    }
+  }
+}
+
+/// The finished file yt-dlp left in [dir]: the largest file that isn't a
+/// partial or a fragment.
+Future<String?> finishedFile(String dir) async {
+  final files = <File>[];
+  await for (final e in Directory(dir).list()) {
+    if (e is! File) continue;
+    final name = p.basename(e.path);
+    if (name.endsWith('.part') ||
+        name.endsWith('.ytdl') ||
+        name.contains('.part-Frag') ||
+        name.endsWith('.temp')) {
+      continue;
+    }
+    files.add(e);
+  }
+  if (files.isEmpty) return null;
+  final sizes = {for (final f in files) f.path: await f.length()};
+  files.sort((a, b) => sizes[b.path]!.compareTo(sizes[a.path]!));
+  return files.first.path;
+}
