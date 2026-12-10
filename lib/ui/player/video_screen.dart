@@ -17,8 +17,12 @@ import '../../data/item_repository.dart';
 import '../../data/models.dart';
 import '../../platform/platform_bridge.dart';
 import '../../l10n/app_localizations.dart';
+import '../../listen/listen.dart';
 import '../library/item_actions.dart';
+import '../listen/listen_screen.dart' show saveListened;
 import '../widgets/fx.dart';
+import '../widgets/tour.dart';
+import '../widgets/tours.dart';
 
 /// In-app video player (FR-40, design "Video player"): full screen, tap to
 /// show controls, double-tap to skip, swipe up/down for volume, rotate,
@@ -40,8 +44,17 @@ Future<void> openVideo(BuildContext context, Item item) {
 }
 
 class VideoScreen extends StatefulWidget {
-  const VideoScreen({super.key, required this.item});
+  const VideoScreen({
+    super.key,
+    required this.item,
+    this.streamUrl,
+    this.headers = const {},
+  });
   final Item item;
+
+  /// Set when watching from «استمع»: the picture streams, nothing is saved.
+  final String? streamUrl;
+  final Map<String, String> headers;
 
   @override
   State<VideoScreen> createState() => _VideoScreenState();
@@ -100,8 +113,21 @@ class _VideoScreenState extends State<VideoScreen> {
   @override
   void initState() {
     super.initState();
-    final ref = widget.item.mediaRef!;
-    video = ref.startsWith('content://')
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => Tour.showOnce(
+        context,
+        'video',
+        videoTour,
+        delay: const Duration(milliseconds: 500),
+      ),
+    );
+    final ref = widget.streamUrl ?? widget.item.mediaRef!;
+    video = widget.streamUrl != null
+        ? VideoPlayerController.networkUrl(
+            Uri.parse(ref),
+            httpHeaders: widget.headers,
+          )
+        : ref.startsWith('content://')
         ? VideoPlayerController.contentUri(Uri.parse(ref))
         : VideoPlayerController.file(
             File(ref.startsWith('file://') ? Uri.parse(ref).toFilePath() : ref),
@@ -322,6 +348,11 @@ class _VideoScreenState extends State<VideoScreen> {
     await video.pause();
     widget.item.positionMs = pos;
     if (widget.item.id != null) await s.repo.savePosition(widget.item.id!, pos);
+    if (widget.streamUrl != null) {
+      // «استمع» keeps its sound loaded: it carries on from here.
+      nav.maybePop(true);
+      return;
+    }
     unawaited(s.player.play(widget.item, [widget.item], resume: true));
     nav.maybePop();
   }
@@ -524,9 +555,12 @@ class _VideoScreenState extends State<VideoScreen> {
                           ),
                           const SizedBox(height: 16),
                           FilledButton(
-                            onPressed: () =>
-                                openExternally(context, widget.item),
-                            child: Text(l.openWith),
+                            onPressed: widget.streamUrl != null
+                                ? () => Navigator.of(context).maybePop()
+                                : () => openExternally(context, widget.item),
+                            child: Text(
+                              widget.streamUrl != null ? l.close : l.openWith,
+                            ),
                           ),
                         ],
                       ),
@@ -721,7 +755,9 @@ class _VideoScreenState extends State<VideoScreen> {
                                             [
                                               if (ready && v.size.height > 0)
                                                 '${v.size.height.round()}p',
-                                              if (widget
+                                              if (widget.streamUrl != null)
+                                                'YouTube'
+                                              else if (widget
                                                   .item
                                                   .extension
                                                   .isNotEmpty)
@@ -787,14 +823,26 @@ class _VideoScreenState extends State<VideoScreen> {
                                       ),
                                     ],
                                     const SizedBox(width: 8),
-                                    glass(
-                                      Icons.open_in_new_rounded,
-                                      l.openWith,
-                                      () {
-                                        video.pause();
-                                        openExternally(context, widget.item);
-                                      },
-                                    ),
+                                    if (widget.streamUrl != null)
+                                      // «احفظها بالمكتبة» while watching: MP4.
+                                      glass(
+                                        Icons.download_rounded,
+                                        l.listenSaveVideo,
+                                        () => saveListened(
+                                          context,
+                                          ListenResult.fromItem(widget.item),
+                                          video: true,
+                                        ),
+                                      )
+                                    else
+                                      glass(
+                                        Icons.open_in_new_rounded,
+                                        l.openWith,
+                                        () {
+                                          video.pause();
+                                          openExternally(context, widget.item);
+                                        },
+                                      ),
                                   ],
                                 ),
                               ),

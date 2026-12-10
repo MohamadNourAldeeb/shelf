@@ -60,19 +60,35 @@ class HeldTarget {
   final String title;
 }
 
-/// The in-app browser (George, 0.4.0): one web view that lives as long as
-/// the app, so leaving the tab or the app and coming back keeps the page.
-/// Always private: nothing is written to a history, and cookies, cache and
-/// site storage are wiped when the app starts again and on "clear now".
-class BrowserSession extends ChangeNotifier {
-  BrowserSession._();
-  static final BrowserSession instance = BrowserSession._();
+/// Link shapes of one video or song on the sites the site engine knows. Their
+/// players stream in pieces (blob: addresses), so nothing playable is ever
+/// caught on the page: the page link itself is what gets downloaded.
+final _sitePage = RegExp(
+  r'^https?://([a-z0-9-]+\.)*('
+  r'youtube\.com/(watch\?|shorts/|live/)|youtu\.be/|'
+  r'instagram\.com/(p|reel|reels|tv)/|'
+  r'tiktok\.com/(@[^/]+/video/|v/)|vm\.tiktok\.com/|'
+  r'facebook\.com/(watch/?\?|reel/|[^/]+/videos/|share/[rv]/)|fb\.watch/|'
+  r'(x|twitter)\.com/[^/]+/status/|'
+  r'vimeo\.com/\d|'
+  r'soundcloud\.com/[^/]+/[^/?#]+|'
+  r'dailymotion\.com/video/|'
+  r'twitch\.tv/videos/|clips\.twitch\.tv/|'
+  r'reddit\.com/r/[^/]+/comments/'
+  r')',
+  caseSensitive: false,
+);
 
-  static const _desktopAgent =
-      'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+/// True when [url] is a single video or song page of a known site.
+bool isSiteMediaPage(String url) =>
+    _sitePage.hasMatch(url) && !url.contains('soundcloud.com/discover');
 
+/// One browser tab: its own page, history and what it caught.
+class BrowserTab {
+  BrowserTab(this._session);
+
+  final BrowserSession _session;
   WebEngine? _engine;
-  bool _wiped = false;
 
   String url = '';
   String title = '';
@@ -81,6 +97,207 @@ class BrowserSession extends ChangeNotifier {
   bool canGoBack = false;
   final List<CaughtMedia> caught = [];
   final List<String> frames = [];
+
+  bool get started => _engine != null;
+  bool get blank => url.isEmpty;
+
+  WebEngine get engine => _engine ??= _session._createFor(this);
+
+  /// "about:blank" is how a tab goes back to the start page; it never shows.
+  static String _clean(String u) => u.startsWith('about:') ? '' : u;
+
+  void _notify() => _session._changed();
+
+  WebEvents _events() => WebEvents(
+    pageStarted: (u) {
+      caught.clear();
+      frames.clear();
+      url = _clean(u);
+      progress = url.isEmpty ? 100 : 5;
+      _notify();
+      _inject();
+    },
+    progress: (p) {
+      progress = url.isEmpty ? 100 : p;
+      _notify();
+      if (p > 20) _inject();
+    },
+    pageFinished: (u, t) {
+      progress = 100;
+      if (u.isNotEmpty) url = _clean(u);
+      title = url.isEmpty ? '' : t;
+      _notify();
+      _inject();
+    },
+    urlChanged: (u) {
+      final c = _clean(u);
+      if (c != url && u.isNotEmpty) {
+        url = c;
+        if (c.isEmpty) title = '';
+        _notify();
+      }
+    },
+    message: _onMessage,
+    history: (back) {
+      if (back != canGoBack) {
+        canGoBack = back;
+        _notify();
+      }
+    },
+    fullscreen: (view, hidden, on) => on
+        ? _session.onShowFullscreen?.call(view, hidden)
+        : _session.onHideFullscreen?.call(),
+  );
+
+  Future<void> open(String input) async {
+    final uri = BrowserSession.resolve(input);
+    url = uri.toString();
+    progress = 5;
+    _notify();
+    await engine.load(uri);
+  }
+
+  /// Back to the start page; the page stops (and any sound with it).
+  Future<void> home() async {
+    caught.clear();
+    frames.clear();
+    url = '';
+    title = '';
+    progress = 100;
+    _notify();
+    final e = _engine;
+    if (e != null) {
+      try {
+        await e.load(Uri.parse('about:blank'));
+      } catch (_) {}
+    }
+  }
+
+  void _inject() {
+    final e = _engine;
+    if (e == null || url.isEmpty) return;
+    e
+        .run(
+          _sniffer.replaceFirst('__DESKTOP__', desktopMode ? 'true' : 'false'),
+        )
+        .catchError((_) {});
+  }
+
+  void _onMessage(String raw) {
+    try {
+      final m = jsonDecode(raw) as Map<String, dynamic>;
+      final kind = m['k'] as String? ?? '';
+      final u = m['u'] as String? ?? '';
+      final page = m['page'] as String? ?? url;
+      final t = (m['t'] as String? ?? '').trim();
+      if (kind == 'here') {
+        // Sites that change page without loading one (YouTube): keep the
+        // address and the title in step.
+        final clean = _clean(page);
+        if (clean.isNotEmpty && (clean != url || t != title)) {
+          if (clean != url) {
+            caught.clear();
+            frames.clear();
+          }
+          url = clean;
+          title = t;
+          _notify();
+        }
+        return;
+      }
+      if (kind == 'hold') {
+        _session._held.add(
+          HeldTarget(
+            type: m['type'] as String? ?? 'link',
+            url: u,
+            page: page,
+            title: t,
+          ),
+        );
+        return;
+      }
+      if (kind == 'frame') {
+        if (u.startsWith('http') && !frames.contains(u) && frames.length < 6) {
+          frames.add(u);
+          _notify();
+        }
+        return;
+      }
+      if (!u.startsWith('http')) return;
+      final playing = m['p'] == true;
+      final existing = caught.where((x) => x.url == u).firstOrNull;
+      if (existing != null) {
+        if (existing.playing != playing && kind != 'net') {
+          existing.playing = playing;
+          _notify();
+        }
+        return;
+      }
+      if (caught.length >= 40) return;
+      caught.add(
+        CaughtMedia(
+          url: u,
+          audio: m['a'] == true,
+          page: page,
+          title: t,
+          playing: playing,
+        ),
+      );
+      _notify();
+    } catch (_) {}
+  }
+
+  /// The caught list with what is playing first.
+  List<CaughtMedia> get ordered => [
+    ...caught.where((m) => m.playing),
+    ...caught.where((m) => !m.playing),
+  ];
+
+  /// The page is one video or song of a known site (YouTube...).
+  bool get sitePage => isSiteMediaPage(url);
+
+  Future<void> _dispose() async {
+    final e = _engine;
+    _engine = null;
+    if (e != null) await e.dispose();
+  }
+}
+
+/// The in-app browser (George, 0.4.0): tabs that live as long as the app,
+/// so leaving the browser or the app and coming back keeps the pages.
+/// Always private: nothing is written to a history, and cookies, cache and
+/// site storage are wiped when the app starts again and on "clear now".
+class BrowserSession extends ChangeNotifier {
+  BrowserSession._() {
+    tabs.add(BrowserTab(this));
+  }
+  static final BrowserSession instance = BrowserSession._();
+
+  static const maxTabs = 8;
+
+  static const _desktopAgent =
+      'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
+  bool _wiped = false;
+
+  final List<BrowserTab> tabs = [];
+  int _index = 0;
+  int get index => _index;
+  BrowserTab get tab => tabs[_index];
+
+  // The open tab, as the screen sees it.
+  String get url => tab.url;
+  String get title => tab.title;
+  int get progress => tab.progress;
+  bool get desktopMode => tab.desktopMode;
+  bool get canGoBack => tab.canGoBack;
+  List<CaughtMedia> get caught => tab.caught;
+  List<String> get frames => tab.frames;
+  List<CaughtMedia> get ordered => tab.ordered;
+  bool get started => tab.started;
+  bool get blank => tab.blank;
+  bool get sitePage => tab.sitePage;
+  WebEngine get engine => tab.engine;
 
   /// A page the rest of the app asked the browser to open ("open in Shelf").
   final ValueNotifier<String?> openRequest = ValueNotifier(null);
@@ -94,55 +311,13 @@ class BrowserSession extends ChangeNotifier {
   void Function(Widget? view, void Function()? onHidden)? onShowFullscreen;
   void Function()? onHideFullscreen;
 
-  bool get started => _engine != null;
-  bool get blank => url.isEmpty;
+  /// The open tab's page, for the screen.
+  Widget view() => tab.engine.view();
 
-  WebEngine get engine => _engine ??= _create();
+  void _changed() => notifyListeners();
 
-  /// The page itself, for the screen.
-  Widget view() => engine.view();
-
-  WebEngine _create() {
-    final e = WebEngine.create(
-      WebEvents(
-        pageStarted: (u) {
-          caught.clear();
-          frames.clear();
-          url = u;
-          progress = 5;
-          notifyListeners();
-          _inject();
-        },
-        progress: (p) {
-          progress = p;
-          notifyListeners();
-          if (p > 20) _inject();
-        },
-        pageFinished: (u, t) {
-          progress = 100;
-          if (u.isNotEmpty) url = u;
-          title = t;
-          notifyListeners();
-          _inject();
-        },
-        urlChanged: (u) {
-          if (u != url && u.isNotEmpty) {
-            url = u;
-            notifyListeners();
-          }
-        },
-        message: _onMessage,
-        history: (back) {
-          if (back != canGoBack) {
-            canGoBack = back;
-            notifyListeners();
-          }
-        },
-        fullscreen: (view, hidden, on) => on
-            ? onShowFullscreen?.call(view, hidden)
-            : onHideFullscreen?.call(),
-      ),
-    );
+  WebEngine _createFor(BrowserTab t) {
+    final e = WebEngine.create(t._events());
     if (!_wiped) {
       _wiped = true;
       // A fresh app start: whatever the last run left behind goes.
@@ -151,23 +326,50 @@ class BrowserSession extends ChangeNotifier {
     return e;
   }
 
-  /// "Clear now": forget cookies, logins, cache and the open page.
-  Future<void> clearNow() async {
-    final e = _engine;
-    caught.clear();
-    frames.clear();
-    url = '';
-    title = '';
-    canGoBack = false;
-    progress = 100;
-    if (e != null) {
-      await e.wipe();
-      try {
-        await e.load(Uri.parse('about:blank'));
-        await e.run('history.go(-history.length)');
-      } catch (_) {}
+  /// A new tab on the start page (or with [input] open), and switch to it.
+  /// False when [maxTabs] are already open.
+  bool newTab([String? input]) {
+    if (tabs.length >= maxTabs) return false;
+    tabs.add(BrowserTab(this));
+    _index = tabs.length - 1;
+    notifyListeners();
+    if (input != null) unawaited(tab.open(input));
+    return true;
+  }
+
+  void switchTo(int i) {
+    if (i < 0 || i >= tabs.length || i == _index) return;
+    _index = i;
+    notifyListeners();
+  }
+
+  Future<void> closeTab(int i) async {
+    if (i < 0 || i >= tabs.length) return;
+    final gone = tabs.removeAt(i);
+    if (tabs.isEmpty) tabs.add(BrowserTab(this));
+    if (_index >= tabs.length || i < _index) {
+      _index = (_index - 1).clamp(0, tabs.length - 1);
     }
     notifyListeners();
+    await gone._dispose();
+  }
+
+  /// Back to the start page in the open tab.
+  Future<void> home() => tab.home();
+
+  /// "Clear now": forget cookies, logins, cache and every open page.
+  Future<void> clearNow() async {
+    final e = tab._engine;
+    if (e != null) await e.wipe();
+    final old = List.of(tabs);
+    tabs
+      ..clear()
+      ..add(BrowserTab(this));
+    _index = 0;
+    notifyListeners();
+    for (final t in old) {
+      await t._dispose();
+    }
   }
 
   /// Turns what was typed into an address: a link as is, a bare host with
@@ -184,92 +386,21 @@ class BrowserSession extends ChangeNotifier {
     return Uri.https('duckduckgo.com', '/', {'q': t});
   }
 
-  Future<void> open(String input) async {
-    final uri = resolve(input);
-    url = uri.toString();
-    progress = 5;
-    notifyListeners();
-    await engine.load(uri);
-  }
+  Future<void> open(String input) => tab.open(input);
 
-  Future<void> reload() async => _engine?.reload();
+  Future<void> reload() async => tab._engine?.reload();
 
   Future<bool> goBack() async {
-    final e = _engine;
-    if (e == null || !canGoBack) return false;
+    final e = tab._engine;
+    if (e == null || !tab.canGoBack) return false;
     return e.goBack();
   }
 
   Future<void> setDesktopMode(bool on) async {
-    desktopMode = on;
+    tab.desktopMode = on;
     notifyListeners();
-    await engine.setDesktopMode(on, _desktopAgent);
+    await tab.engine.setDesktopMode(on, _desktopAgent);
   }
-
-  void _inject() {
-    final e = _engine;
-    if (e == null) return;
-    e
-        .run(
-          _sniffer.replaceFirst('__DESKTOP__', desktopMode ? 'true' : 'false'),
-        )
-        .catchError((_) {});
-  }
-
-  void _onMessage(String raw) {
-    try {
-      final m = jsonDecode(raw) as Map<String, dynamic>;
-      final kind = m['k'] as String? ?? '';
-      final u = m['u'] as String? ?? '';
-      final page = m['page'] as String? ?? url;
-      final t = (m['t'] as String? ?? '').trim();
-      if (kind == 'hold') {
-        _held.add(
-          HeldTarget(
-            type: m['type'] as String? ?? 'link',
-            url: u,
-            page: page,
-            title: t,
-          ),
-        );
-        return;
-      }
-      if (kind == 'frame') {
-        if (u.startsWith('http') && !frames.contains(u) && frames.length < 6) {
-          frames.add(u);
-          notifyListeners();
-        }
-        return;
-      }
-      if (!u.startsWith('http')) return;
-      final playing = m['p'] == true;
-      final existing = caught.where((x) => x.url == u).firstOrNull;
-      if (existing != null) {
-        if (existing.playing != playing && kind != 'net') {
-          existing.playing = playing;
-          notifyListeners();
-        }
-        return;
-      }
-      if (caught.length >= 40) return;
-      caught.add(
-        CaughtMedia(
-          url: u,
-          audio: m['a'] == true,
-          page: page,
-          title: t,
-          playing: playing,
-        ),
-      );
-      notifyListeners();
-    } catch (_) {}
-  }
-
-  /// The caught list with what is playing first.
-  List<CaughtMedia> get ordered => [
-    ...caught.where((m) => m.playing),
-    ...caught.where((m) => !m.playing),
-  ];
 }
 
 /// Runs inside every page. Reports media elements, media requests made by
@@ -287,7 +418,10 @@ const _sniffer = r'''
     if (u.indexOf('http') !== 0) return;
     post({k: kind || 'el', u: u, a: !!audio, p: !!playing});
   }
+  var lastHere = '';
   function scan(){
+    var here = location.href + '|' + document.title;
+    if (here !== lastHere) { lastHere = here; post({k: 'here'}); }
     var els = document.querySelectorAll('video,audio');
     for (var i = 0; i < els.length; i++) {
       (function(m){

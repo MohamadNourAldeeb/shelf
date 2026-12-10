@@ -225,6 +225,10 @@ abstract class PlatformBridge {
   /// yt-dlp's JSON for [url] (`-J --no-playlist`). Throws [SiteEngineException].
   Future<String> siteInfo(String url);
 
+  /// YouTube search for the Listen tab: JSON, either
+  /// `{"shelf_search":[...]}` (NewPipe) or yt-dlp's flat playlist.
+  Future<String> siteSearch(String query);
+
   /// Downloads [url] with format selector [format] into [dir] and returns
   /// the finished file's path. Progress arrives on [siteProgress]. Throws
   /// [SiteEngineException], or [SiteCancelled] after [siteCancel].

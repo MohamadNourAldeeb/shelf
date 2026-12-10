@@ -9,6 +9,8 @@ import '../../l10n/app_localizations.dart';
 import '../widgets/common.dart';
 import '../widgets/fx.dart';
 import 'item_actions.dart';
+import '../widgets/tours.dart';
+import '../widgets/tour.dart';
 
 /// S2 Library: search, filter, sort, selection; list + detail pane on
 /// expanded width (§10.2).
@@ -35,6 +37,9 @@ class LibraryScreenState extends State<LibraryScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => Tour.showOnce(context, 'library', libraryTour),
+    );
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => context.services.library.checkMissing(),
     );
@@ -230,78 +235,83 @@ class LibraryScreenState extends State<LibraryScreen> {
           ],
         ),
         actions: [
-          RoundButton(
-            icon: Icons.search_rounded,
-            tooltip: l.search,
-            onPressed: startSearch,
-          ),
-          RoundButton(
-            icon: Icons.sort_rounded,
-            tooltip: l.sort,
-            onPressed: _chooseSort,
-          ),
-          if (context.isCompact)
-            RoundButton(
-              icon: Icons.tune_rounded,
-              tooltip: l.navSettings,
-              onPressed: widget.onOpenSettings,
+          TourAnchor(
+            id: 'library.search',
+            child: RoundButton(
+              icon: Icons.search_rounded,
+              tooltip: l.search,
+              onPressed: startSearch,
             ),
+          ),
+          TourAnchor(
+            id: 'library.sort',
+            child: RoundButton(
+              icon: Icons.sort_rounded,
+              tooltip: l.sort,
+              onPressed: _chooseSort,
+            ),
+          ),
         ],
       );
     }
 
     final chips = Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-      child: Wrap(
-        spacing: 8,
-        children: [
-          for (final (f, label) in [
-            (LibraryFilter.all, l.filterAll),
-            (LibraryFilter.video, l.filterVideo),
-            (LibraryFilter.audio, l.filterAudio),
-            (LibraryFilter.files, l.filterFiles),
-          ])
-            Pressable(
-              onTap: () => lib.setFilter(f),
-              semanticLabel: label,
-              child: AnimatedContainer(
-                duration: context.motion(Tok.short),
-                height: 36,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                decoration: BoxDecoration(
-                  color: lib.filter == f ? c.primaryTint : c.raised,
-                  borderRadius: BorderRadius.circular(999),
-                  border: c.isDark ? null : Border.all(color: c.divider),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    AnimatedSize(
-                      duration: context.motion(Tok.short),
-                      child: lib.filter == f
-                          ? Padding(
-                              padding: const EdgeInsetsDirectional.only(end: 6),
-                              child: Icon(
-                                Icons.check_rounded,
-                                size: 16,
-                                color: c.primaryStrong,
-                              ),
-                            )
-                          : const SizedBox(height: 16),
-                    ),
-                    Text(
-                      f == LibraryFilter.all && lib.totals.count > 0
-                          ? '$label · ${context.fmt.integer(lib.totals.count)}'
-                          : label,
-                      style: context.text.labelMedium!.copyWith(
-                        color: lib.filter == f ? c.primaryStrong : c.textSoft,
+      child: TourAnchor(
+        id: 'library.filters',
+        child: Wrap(
+          spacing: 8,
+          children: [
+            for (final (f, label) in [
+              (LibraryFilter.all, l.filterAll),
+              (LibraryFilter.video, l.filterVideo),
+              (LibraryFilter.audio, l.filterAudio),
+              (LibraryFilter.files, l.filterFiles),
+            ])
+              Pressable(
+                onTap: () => lib.setFilter(f),
+                semanticLabel: label,
+                child: AnimatedContainer(
+                  duration: context.motion(Tok.short),
+                  height: 36,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  decoration: BoxDecoration(
+                    color: lib.filter == f ? c.primaryTint : c.raised,
+                    borderRadius: BorderRadius.circular(999),
+                    border: c.isDark ? null : Border.all(color: c.divider),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AnimatedSize(
+                        duration: context.motion(Tok.short),
+                        child: lib.filter == f
+                            ? Padding(
+                                padding: const EdgeInsetsDirectional.only(
+                                  end: 6,
+                                ),
+                                child: Icon(
+                                  Icons.check_rounded,
+                                  size: 16,
+                                  color: c.primaryStrong,
+                                ),
+                              )
+                            : const SizedBox(height: 16),
                       ),
-                    ),
-                  ],
+                      Text(
+                        f == LibraryFilter.all && lib.totals.count > 0
+                            ? '$label · ${context.fmt.integer(lib.totals.count)}'
+                            : label,
+                        style: context.text.labelMedium!.copyWith(
+                          color: lib.filter == f ? c.primaryStrong : c.textSoft,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
 

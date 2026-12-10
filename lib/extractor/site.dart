@@ -101,17 +101,21 @@ class SiteExtractor implements Extractor {
     }
   }
 
-  /// Keeps yt-dlp current: at start, if it hasn't been checked for 3 days.
+  /// Keeps yt-dlp current on its own (George, 0.4.1: no button): at start
+  /// and every few hours while open, once a day at most. On a computer
+  /// without it, the first run fetches it.
   static Future<void> autoUpdate(
     PlatformBridge bridge, {
     required DateTime? lastCheck,
     required void Function(DateTime) saveCheck,
   }) async {
     try {
-      if (!await bridge.siteEngineAvailable()) return;
-      await bridge.siteWarmUp();
-      if (lastCheck != null &&
-          DateTime.now().difference(lastCheck) < const Duration(days: 3)) {
+      final have = await bridge.siteEngineAvailable();
+      if (!have && !bridge.isDesktop) return;
+      if (have) await bridge.siteWarmUp();
+      if (have &&
+          lastCheck != null &&
+          DateTime.now().difference(lastCheck) < const Duration(days: 1)) {
         return;
       }
       final r = await bridge.siteEngineUpdate();

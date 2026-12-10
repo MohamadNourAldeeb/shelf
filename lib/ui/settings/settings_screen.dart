@@ -14,8 +14,9 @@ import '../../platform/platform_bridge.dart';
 import '../lock/app_lock.dart';
 import '../widgets/common.dart';
 import 'save_folder_sheet.dart';
+import '../home/home_screen.dart' show showSnack;
 
-const appVersion = '0.4.0';
+const appVersion = '0.4.2';
 
 /// The accessibility link catcher is left out of this build (0.3.6 with it
 /// would not install on George's phone). Set to true together with the
@@ -120,30 +121,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
         setState(() => engineProblem = e.message.trim().split('\n').last);
       }
     } catch (_) {}
-  }
-
-  Future<void> _updateEngine() async {
-    final l = S.of(context);
-    final s = context.services;
-    final messenger = ScaffoldMessenger.of(context);
-    setState(() => engineBusy = true);
-    String message;
-    try {
-      final result = await s.bridge.siteEngineUpdate();
-      s.settings.siteEngineChecked = DateTime.now();
-      message = result == SiteUpdate.updated
-          ? l.siteEngineUpdated
-          : l.siteEngineUpToDate;
-    } on SiteEngineException catch (e) {
-      final reason = e.message.trim().split('\n').last;
-      message = '${l.siteEngineFailed}\n$reason';
-    }
-    if (!mounted) return;
-    setState(() => engineBusy = false);
-    await _loadEngineVersion();
-    messenger.showSnackBar(
-      SnackBar(content: Text(message), duration: const Duration(seconds: 6)),
-    );
   }
 
   @override
@@ -252,22 +229,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       : engineProblem != null
                       ? '${l.siteEngineBroken}: $engineProblem'
                       : desktop
-                      ? l.siteEngineMissing
-                      : l.siteEngineChecking}',
-              trailing: engineBusy
-                  ? const SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: CircularProgressIndicator(strokeWidth: 2.5),
-                    )
-                  : OutlinedButton(
-                      onPressed: _updateEngine,
-                      child: Text(
-                        engineVersion == null && desktop
-                            ? l.siteEngineGet
-                            : l.siteEngineUpdate,
-                      ),
-                    ),
+                      ? l.siteEngineInstalling
+                      : l.siteEngineChecking}${st.siteEngineChecked != null ? '\n${l.siteEngineLastCheck(_when(context, st.siteEngineChecked!))}' : ''}',
               last: true,
             ),
           ],
@@ -276,6 +239,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
         final appearance = _Group(
           title: l.settingsAppearance,
           children: [
+            _Tile(
+              icon: Icons.lightbulb_outline_rounded,
+              tint: c.warning,
+              title: l.tourReset,
+              subtitle: l.tourResetBody,
+              chevron: true,
+              onTap: () async {
+                await st.resetTours();
+                if (context.mounted) showSnack(context, l.tourResetDone);
+              },
+            ),
             _Tile(
               icon: Icons.light_mode_outlined,
               tint: c.violet,
@@ -575,7 +549,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Expanded(
             child: Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 720),
+                // Desktop uses the whole window (George); phones and
+                // tablets keep the 720 column.
+                constraints: BoxConstraints(
+                  maxWidth: context.services.bridge.isDesktop
+                      ? double.infinity
+                      : 720,
+                ),
                 child: content,
               ),
             ),
@@ -672,9 +652,15 @@ class _Tile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     // A pill switcher does not fit beside the title on a phone: it goes under.
-    final narrow = MediaQuery.sizeOf(context).width < 560;
+    // Measured on the tile itself: a desktop column can be narrow too.
+    return LayoutBuilder(
+      builder: (context, box) => _build(context, box.maxWidth < 520),
+    );
+  }
+
+  Widget _build(BuildContext context, bool narrow) {
+    final c = context.colors;
     final t = this.trailing;
     final pillsUnder = narrow && t is _Pills && !t.short;
     final trailing = pillsUnder ? null : this.trailing;
@@ -1020,6 +1006,8 @@ class _DeveloperCard extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: context.text.labelMedium!.copyWith(color: c.textSoft),
                 ),
               ],
@@ -1163,4 +1151,12 @@ class _DeveloperCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// "10/12 11:40" in the app's digits.
+String _when(BuildContext context, DateTime t) {
+  String two(int n) => n.toString().padLeft(2, '0');
+  return context.fmt.digits(
+    '${t.day}/${t.month} ${two(t.hour)}:${two(t.minute)}',
+  );
 }

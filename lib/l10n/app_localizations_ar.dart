@@ -813,7 +813,7 @@ class SAr extends S {
 
   @override
   String get siteEngineBody =>
-      'بيخلّي رفّ ينزّل من يوتيوب وفيسبوك وإنستغرام وتيك توك وغيرهن. حدّثه إذا موقع وقف يشتغل.';
+      'بيخلّي رفّ ينزّل من يوتيوب وفيسبوك وإنستغرام وتيك توك وغيرهن، وبيتحدّث لحالو كل يوم.';
 
   @override
   String get siteEngineUpdate => 'حدّث';
@@ -1313,4 +1313,366 @@ class SAr extends S {
   @override
   String get saveFolderNote =>
       'التغيير بيمشي عالتنزيلات الجاية، والملفات القديمة بتضل مطرحها';
+
+  @override
+  String get browserSiteVideo => 'فيديو هالصفحة جاهز للتنزيل';
+
+  @override
+  String browserTabs(Object n) {
+    return 'التبويبات ($n)';
+  }
+
+  @override
+  String get browserNewTab => 'تبويب جديد';
+
+  @override
+  String get browserCloseTab => 'سكّر التبويب';
+
+  @override
+  String get browserStartPage => 'الصفحة الرئيسية';
+
+  @override
+  String get browserGoHome => 'رجوع للرئيسية';
+
+  @override
+  String get siteEngineInstalling => 'عم ينزل لحالو…';
+
+  @override
+  String siteEngineLastCheck(Object when) {
+    return 'آخر تحديث تلقائي: $when';
+  }
+
+  @override
+  String get siteRetry => 'جرّب مرة تانية';
+
+  @override
+  String get tourSkip => 'تخطّي';
+
+  @override
+  String get tourBack => 'رجوع';
+
+  @override
+  String get tourNext => 'التالي';
+
+  @override
+  String get tourDone => 'يلا نبلّش';
+
+  @override
+  String get tourHomeHiTitle => 'أهلا فيك برفّ';
+
+  @override
+  String get tourHomeHiBody =>
+      'هون بتحفظ الفيديوهات والأغاني والصور والملفات، وبتضل عندك حتى بلا نت. خلّيني فرجيك بسرعة.';
+
+  @override
+  String get tourHomeAddTitle => 'حط الرابط هون';
+
+  @override
+  String get tourHomeAddBody =>
+      'الصق أي رابط من يوتيوب أو إنستغرام أو تيك توك أو غيرهن واكبس نزّل. بتختار الجودة، أو صوت بس.';
+
+  @override
+  String get tourHomeShareTitle => 'أو شاركو لرفّ';
+
+  @override
+  String get tourHomeShareBody =>
+      'من أي تطبيق اكبس «مشاركة» واختار رفّ، وبيبلّش التنزيل وإنت مطرحك.';
+
+  @override
+  String get tourHomeKeysTitle => 'من أي مكان';
+
+  @override
+  String get tourHomeKeysBody =>
+      'Ctrl+N بيفتح «نزّل رابط» فورًا، ورفّ بيلقط الرابط إذا كان منسوخ.';
+
+  @override
+  String get tourHomeBrowserTitle => 'تصفّح ونزّل';
+
+  @override
+  String get tourHomeBrowserBody =>
+      'افتح أي موقع جوّا رفّ. أي فيديو بيشتغل بيطلعلك زر تنزيل تحت.';
+
+  @override
+  String get tourHomeLibraryTitle => 'مكتبتك';
+
+  @override
+  String get tourHomeLibraryBody =>
+      'كل شي نزّلتو هون، مرتّب فيديو وصوت وملفات، وبيشتغل بمشغّل رفّ حتى والشاشة مسكّرة.';
+
+  @override
+  String get tourHomeSettingsTitle => 'على ذوقك';
+
+  @override
+  String get tourHomeSettingsBody =>
+      'من الإعدادات بتختار مكان الحفظ والمظهر واللغة وقفل التطبيق.';
+
+  @override
+  String get tourLibFilterTitle => 'فلتر بكبسة';
+
+  @override
+  String get tourLibFilterBody => 'اختار فيديو أو صوت أو ملفات لتشوفهن لحال.';
+
+  @override
+  String get tourLibSearchTitle => 'دوّر';
+
+  @override
+  String get tourLibSearchBody => 'اكتب أي كلمة من الاسم وبيطلعلك فورًا.';
+
+  @override
+  String get tourLibSortTitle => 'رتّب';
+
+  @override
+  String get tourLibSortBody => 'حسب تاريخ الإضافة أو الاسم أو الحجم.';
+
+  @override
+  String get tourLibTouchTitle => 'كبسة وكبسة مطوّلة';
+
+  @override
+  String get tourLibTouchBody =>
+      'كبسة بتشغّل الملف. زر الخيارات جنبو بيحوّل الفيديو لصوت، بيغيّر الاسم، بيشارك أو بيحذف. وكبسة مطوّلة بتحدّد أكتر من واحد.';
+
+  @override
+  String get tourWebAddressTitle => 'اكتب أو دوّر';
+
+  @override
+  String get tourWebAddressBody => 'حط رابط أو أي كلمة لتدوّر عليها.';
+
+  @override
+  String get tourWebQuickTitle => 'مواقعك بكبسة';
+
+  @override
+  String get tourWebQuickBody => 'يوتيوب وفيسبوك وإنستغرام وغيرهن جاهزين هون.';
+
+  @override
+  String get tourWebCatchTitle => 'شريط التنزيل';
+
+  @override
+  String get tourWebCatchBody =>
+      'لما يشتغل فيديو أو تفتح فيديو يوتيوب، بيطلع شريط أخضر تحت. اكبسو واختار الجودة.';
+
+  @override
+  String get tourWebHoldTitle => 'صور وملفات';
+
+  @override
+  String get tourWebHoldBody =>
+      'اكبس مطوّل على صورة أو رابط ملف (متل rar أو pdf) لتنزّلو.';
+
+  @override
+  String get tourWebHoldBodyDesk =>
+      'كليك يمين على صورة أو رابط ملف (متل rar أو pdf) لتنزّلو.';
+
+  @override
+  String get tourWebTabsTitle => 'تابات ورجوع';
+
+  @override
+  String get tourWebTabsBody =>
+      'افتح أكتر من صفحة من زر التابات فوق. ورجوع من أول صفحة بيرجّعك لهون.';
+
+  @override
+  String get tourWebPrivateTitle => 'خاص دايمًا';
+
+  @override
+  String get tourWebPrivateBody =>
+      'ما في سجل، وكل شي بينمسح لما تسكّر التطبيق أو من «امسح هلق».';
+
+  @override
+  String get tourPlayerBgTitle => 'بيضل شغّال';
+
+  @override
+  String get tourPlayerBgBody =>
+      'سكّر الشاشة أو روح لتطبيق تاني، والتحكّم من الإشعار وشاشة القفل.';
+
+  @override
+  String get tourPlayerChipsTitle => 'سرعة، تكرار، ونوم';
+
+  @override
+  String get tourPlayerChipsBody =>
+      'تحت الأزرار: غيّر السرعة، كرّر الغنية، خلّط، أو وقّت ليوقف لحالو قبل ما تنام.';
+
+  @override
+  String get tourPlayerMiniTitle => 'صغّرو';
+
+  @override
+  String get tourPlayerMiniBody =>
+      'اسحب لتحت ليصير مشغّل صغير تحت الشاشة وتكمّل بالتطبيق.';
+
+  @override
+  String get tourVideoSeekTitle => 'قدّم ورجّع';
+
+  @override
+  String get tourVideoSeekBody =>
+      'كبستين عاليمين بتقدّم ١٠ ثواني، وكبستين عالشمال بترجّع. وكبسة وحدة بتبيّن الأزرار.';
+
+  @override
+  String get tourVideoSwipeTitle => 'إضاءة وصوت';
+
+  @override
+  String get tourVideoSwipeBody =>
+      'اسحب لفوق أو لتحت: عالشمال للإضاءة، وعاليمين للصوت.';
+
+  @override
+  String get tourVideoAudioTitle => 'كمّل صوت بس';
+
+  @override
+  String get tourVideoAudioBody =>
+      'زر السمّاعات بيكمّل الفيديو كصوت من نفس المطرح، وبيضل شغّال والشاشة مسكّرة.';
+
+  @override
+  String get tourVideoLockTitle => 'قفل الشاشة';
+
+  @override
+  String get tourVideoLockBody =>
+      'زر القفل بيمنع اللمس بالغلط، وكبسة مطوّلة عليه بتفكّو.';
+
+  @override
+  String get tourReset => 'اعرض الشرح من جديد';
+
+  @override
+  String get tourResetBody => 'كل واجهة بتشرح حالها مرة تانية أول ما تفتحها.';
+
+  @override
+  String get tourResetDone => 'رح ينعرض الشرح بكل واجهة من جديد';
+
+  @override
+  String get navListen => 'استمع';
+
+  @override
+  String get listenSub => 'من يوتيوب بلا ما تنزّل، وبيكمل والشاشة مطفية';
+
+  @override
+  String get listenSubShort => 'من يوتيوب بلا ما تنزّل';
+
+  @override
+  String get listenHint => 'دوّر عأغنية أو حط رابط';
+
+  @override
+  String get listenClear => 'امسح';
+
+  @override
+  String get listenRecent => 'سمعتهن مؤخراً';
+
+  @override
+  String get listenClearRecent => 'امسح';
+
+  @override
+  String get listenBgTitle => 'بيكمل بالخلفية';
+
+  @override
+  String get listenBgBody =>
+      'طفّي الشاشة أو افتح تطبيق تاني، وتحكّم من الإشعار وشاشة القفل';
+
+  @override
+  String get listenSaveTitle => 'عجبتك؟ احفظها';
+
+  @override
+  String get listenSaveBody => 'بكبسة وحدة بتنزل عالمكتبة لتسمعها بلا إنترنت';
+
+  @override
+  String get listenSongs => 'أغاني';
+
+  @override
+  String get listenPodcasts => 'بودكاست';
+
+  @override
+  String get listenLong => 'طويلة +٢٠ د';
+
+  @override
+  String get listenPreparing => 'عم يجهز الصوت…';
+
+  @override
+  String get listenPlaying => 'عم يشتغل';
+
+  @override
+  String get listenPaused => 'موقّف';
+
+  @override
+  String get listenSave => 'احفظها بالمكتبة';
+
+  @override
+  String get listenSaving => 'عم نجهّزها للتنزيل…';
+
+  @override
+  String get listenSaved => 'انضافت للتنزيلات، وبتلاقيها بالمكتبة لما تخلص';
+
+  @override
+  String get listenSaveFailed => 'ما قدرنا نحفظها هلق، جرّب بعدين';
+
+  @override
+  String listenTo(Object title) {
+    return 'استمع لـ $title';
+  }
+
+  @override
+  String get listenNoResults => 'ما لقينا شي';
+
+  @override
+  String get listenNoResultsBody => 'جرّب كلمات تانية أو شيل الفلاتر.';
+
+  @override
+  String get listenSearchFailed => 'ما قدرنا ندوّر هلق';
+
+  @override
+  String get listenOffline => 'ما في إنترنت';
+
+  @override
+  String get listenOfflineBody =>
+      'الاستماع بالبث بدو إنترنت. يلي حفظته بالمكتبة بيشتغل عادي.';
+
+  @override
+  String get openLibrary => 'افتح المكتبة';
+
+  @override
+  String get listenStreamFailed =>
+      'ما قدرنا نشغّل هالصوت. جرّب كمان مرة أو احفظو بالمكتبة.';
+
+  @override
+  String get listenPaneEmpty => 'اختار شي لتسمعو، وبيبيّن هون';
+
+  @override
+  String get fromListen => 'استمع · بث من يوتيوب';
+
+  @override
+  String get streamFromYoutube => 'بث من يوتيوب';
+
+  @override
+  String get tourListenSearchTitle => 'دوّر أو الصق';
+
+  @override
+  String get tourListenSearchBody =>
+      'اكتب اسم أغنية أو بودكاست، أو الصق رابط يوتيوب، وبيشتغل بلا تنزيل.';
+
+  @override
+  String get tourListenBgTitle => 'والشاشة مطفية';
+
+  @override
+  String get tourListenBgBody =>
+      'الصوت بيكمل بالخلفية، والتحكّم من الإشعار وشاشة القفل.';
+
+  @override
+  String get tourListenSaveTitle => 'احفظ يلي بيعجبك';
+
+  @override
+  String get tourListenSaveBody =>
+      'زر التنزيل جنب كل نتيجة أو بالمشغّل بيحفظها بالمكتبة لتسمعها بلا نت.';
+
+  @override
+  String get listenModeLabel => 'شو بدك تشغّل';
+
+  @override
+  String get listenModeAudio => 'صوت';
+
+  @override
+  String get listenModeVideo => 'فيديو';
+
+  @override
+  String get listenSaveVideo => 'احفظها بالمكتبة · MP4';
+
+  @override
+  String get listenSaveAudio => 'احفظها بالمكتبة · MP3';
+
+  @override
+  String get listenVideoPreparing => 'عم يجهز الفيديو…';
+
+  @override
+  String get listenVideoFailed => 'ما قدرنا نجيب الفيديو هلق. الصوت لسا شغّال.';
 }

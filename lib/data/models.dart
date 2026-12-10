@@ -61,7 +61,16 @@ class Item {
     this.extractor,
     this.formatId,
     this.thumbUrl,
+    this.artist,
+    this.stream = false,
   });
+
+  /// Listen tab (0.4.1): played from YouTube without downloading. Never
+  /// stored; [mediaRef] is filled with the stream address when it plays.
+  final bool stream;
+
+  /// Channel name for a streamed item (not stored).
+  String? artist;
 
   int? id;
   final String url;

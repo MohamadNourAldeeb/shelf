@@ -20,6 +20,8 @@ import '../add/add_sheet.dart';
 import '../home/home_screen.dart' show showSnack;
 import '../widgets/common.dart';
 import '../widgets/fx.dart';
+import '../widgets/tour.dart';
+import '../widgets/tours.dart';
 
 /// The in-app browser tab (design "in-app browser"): open a site, play the
 /// video, and the caught bar offers the very file that is playing. Always
@@ -61,6 +63,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
   void initState() {
     super.initState();
     session.addListener(_onSession);
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => Tour.showOnce(context, 'browser', browserTour),
+    );
     session.openRequest.addListener(_onOpenRequest);
     _heldSub = session.held.listen(_onHeld);
     session.onShowFullscreen = (view, hidden) {
@@ -119,6 +124,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
     final wanted = session.openRequest.value;
     if (wanted == null) return;
     session.openRequest.value = null;
+    // A page from elsewhere gets its own tab, unless this one is empty.
+    if (!session.blank && session.newTab(wanted)) return;
     _go(wanted);
   }
 
@@ -135,6 +142,12 @@ class _BrowserScreenState extends State<BrowserScreen> {
       return;
     }
     if (await session.goBack()) return;
+    // The first page of the tab: back goes to the browser's start page,
+    // and from there out of the browser.
+    if (!session.blank) {
+      await session.home();
+      return;
+    }
     widget.onExit();
   }
 
@@ -195,6 +208,130 @@ class _BrowserScreenState extends State<BrowserScreen> {
       failed == 0
           ? l.browserAdded(context.fmt.integer(ok))
           : '${l.browserAdded(context.fmt.integer(ok))} · ${l.browserAddFailed(context.fmt.integer(failed))}',
+    );
+  }
+
+  String _caughtLabel(S l, CaughtMedia m, bool playing) {
+    final name = m.title.isEmpty ? m.name : m.title;
+    return playing ? l.browserPlayingNow(name) : name;
+  }
+
+  /// The open tabs: switch, close, or start a new one.
+  Future<void> _openTabs() async {
+    final l = S.of(context);
+    final c = context.colors;
+    await showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      backgroundColor: c.hero,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(Tok.rHero)),
+      ),
+      builder: (context) => ListenableBuilder(
+        listenable: session,
+        builder: (context, _) => Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const _Grabber(),
+              Padding(
+                padding: const EdgeInsets.only(top: 6, bottom: 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        l.browserTabs(context.fmt.integer(session.tabs.length)),
+                        style: context.text.titleLarge,
+                      ),
+                    ),
+                    FilledButton.icon(
+                      icon: const Icon(Icons.add_rounded, size: 18),
+                      label: Text(l.browserNewTab),
+                      onPressed: session.tabs.length >= BrowserSession.maxTabs
+                          ? null
+                          : () {
+                              session.newTab();
+                              Navigator.pop(context);
+                            },
+                    ),
+                  ],
+                ),
+              ),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final (i, t) in session.tabs.indexed)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Material(
+                          color: i == session.index
+                              ? c.primary.withValues(alpha: 0.12)
+                              : c.surface,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(18),
+                            side: BorderSide(
+                              color: i == session.index
+                                  ? c.primary.withValues(alpha: 0.5)
+                                  : c.divider,
+                            ),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: ListTile(
+                            leading: Icon(
+                              t.blank
+                                  ? Icons.home_rounded
+                                  : t.sitePage
+                                  ? Icons.smart_display_rounded
+                                  : Icons.public_rounded,
+                              color: i == session.index
+                                  ? c.primaryStrong
+                                  : c.textMuted,
+                            ),
+                            title: Text(
+                              t.blank
+                                  ? l.browserStartPage
+                                  : (t.title.isEmpty ? t.url : t.title),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            subtitle: t.blank
+                                ? null
+                                : Text(
+                                    Uri.tryParse(t.url)?.host ?? '',
+                                    maxLines: 1,
+                                    textDirection: TextDirection.ltr,
+                                  ),
+                            trailing: IconButton(
+                              tooltip: l.browserCloseTab,
+                              icon: const Icon(Icons.close_rounded),
+                              onPressed: () => session.closeTab(i),
+                            ),
+                            onTap: () {
+                              session.switchTo(i);
+                              Navigator.pop(context);
+                            },
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.home_rounded),
+                label: Text(l.browserGoHome),
+                onPressed: () {
+                  Navigator.pop(context);
+                  session.home();
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -495,6 +632,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
                     const SizedBox(width: 8),
                     Expanded(child: _addressField(context, compact: true)),
                     const SizedBox(width: 8),
+                    _TabsButton(count: session.tabs.length, onTap: _openTabs),
+                    const SizedBox(width: 8),
                     RoundButton(
                       icon: Icons.more_vert_rounded,
                       tooltip: l.browserOptions,
@@ -516,24 +655,48 @@ class _BrowserScreenState extends State<BrowserScreen> {
             Expanded(
               child: Stack(
                 children: [
-                  if (session.started)
-                    Positioned.fill(
-                      child: Offstage(
-                        offstage: session.blank,
-                        child: session.view(),
+                  for (final (i, t) in session.tabs.indexed)
+                    if (t.started)
+                      Positioned.fill(
+                        key: ObjectKey(t),
+                        child: Offstage(
+                          offstage: i != session.index || t.blank,
+                          child: t.engine.view(),
+                        ),
                       ),
-                    ),
                   if (session.blank)
                     Positioned.fill(child: _startPage(context)),
-                  if (!session.blank && list.isNotEmpty)
+                  // A video page of a known site (YouTube...): its player
+                  // streams in pieces, so the page link is what we download.
+                  if (!session.blank && session.sitePage)
                     PositionedDirectional(
                       start: 12,
                       end: 12,
                       bottom: 12,
                       child: _CaughtBar(
-                        count: list.length,
-                        playing: playing,
-                        first: list.first,
+                        headline: l.browserSiteVideo,
+                        label: session.title.isEmpty
+                            ? Uri.tryParse(session.url)?.host ?? session.url
+                            : session.title,
+                        playing: false,
+                        onTap: () => _addOne(session.url, session.url),
+                      ),
+                    )
+                  else if (!session.blank && list.isNotEmpty)
+                    PositionedDirectional(
+                      start: 12,
+                      end: 12,
+                      bottom: 12,
+                      child: _CaughtBar(
+                        headline: l.browserCaught(
+                          context.fmt.integer(list.length),
+                        ),
+                        label: _caughtLabel(
+                          l,
+                          playing ?? list.first,
+                          playing != null,
+                        ),
+                        playing: playing != null,
                         onTap: _openPicker,
                       ),
                     ),
@@ -569,32 +732,89 @@ class _BrowserScreenState extends State<BrowserScreen> {
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: TextField(
-              controller: address,
-              focusNode: addressFocus,
-              textDirection: compact ? TextDirection.ltr : null,
-              keyboardType: TextInputType.url,
-              textInputAction: TextInputAction.go,
-              autocorrect: false,
-              enableSuggestions: false,
-              onTap: () => address.selection = TextSelection(
-                baseOffset: 0,
-                extentOffset: address.text.length,
-              ),
-              onSubmitted: _go,
-              style: context.text.bodyMedium!.copyWith(
-                fontSize: compact ? 14 : 15,
-              ),
-              decoration: InputDecoration(
-                isCollapsed: true,
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                filled: false,
-                hintText: l.browserHint,
-                hintStyle: context.text.bodyMedium!.copyWith(
-                  color: c.textMuted,
+            child: ListenableBuilder(
+              listenable: Listenable.merge([addressFocus, address]),
+              builder: (context, field) {
+                // Not typing: a tidy one-line label (site, then the path
+                // fading out with "…"), never a long link cut mid-way.
+                final uri = Uri.tryParse(address.text);
+                if (!compact ||
+                    addressFocus.hasFocus ||
+                    uri == null ||
+                    uri.host.isEmpty) {
+                  return field!;
+                }
+                final host = uri.host.startsWith('www.')
+                    ? uri.host.substring(4)
+                    : uri.host;
+                final rest = address.text.substring(
+                  address.text.indexOf(uri.host) + uri.host.length,
+                );
+                return GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    addressFocus.requestFocus();
+                    address.selection = TextSelection(
+                      baseOffset: 0,
+                      extentOffset: address.text.length,
+                    );
+                  },
+                  child: Semantics(
+                    textField: true,
+                    label: address.text,
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: host,
+                            style: TextStyle(
+                              color: c.textPrimary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          if (rest.length > 1)
+                            TextSpan(
+                              text: rest,
+                              style: TextStyle(color: c.textMuted),
+                            ),
+                        ],
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      softWrap: false,
+                      textDirection: TextDirection.ltr,
+                      style: context.text.bodyMedium!.copyWith(fontSize: 14),
+                    ),
+                  ),
+                );
+              },
+              child: TextField(
+                controller: address,
+                focusNode: addressFocus,
+                textDirection: compact ? TextDirection.ltr : null,
+                keyboardType: TextInputType.url,
+                textInputAction: TextInputAction.go,
+                autocorrect: false,
+                enableSuggestions: false,
+                onTap: () => address.selection = TextSelection(
+                  baseOffset: 0,
+                  extentOffset: address.text.length,
+                ),
+                onSubmitted: _go,
+                style: context.text.bodyMedium!.copyWith(
                   fontSize: compact ? 14 : 15,
+                ),
+                decoration: InputDecoration(
+                  isCollapsed: true,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  filled: false,
+                  hintText: l.browserHint,
+                  hintStyle: context.text.bodyMedium!.copyWith(
+                    color: c.textMuted,
+                    fontSize: compact ? 14 : 15,
+                  ),
                 ),
               ),
             ),
@@ -625,6 +845,11 @@ class _BrowserScreenState extends State<BrowserScreen> {
       padding: const EdgeInsets.fromLTRB(16, 22, 16, 24),
       physics: const BouncingScrollPhysics(),
       children: [
+        if (session.tabs.length > 1)
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: _TabsButton(count: session.tabs.length, onTap: _openTabs),
+          ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4),
           child: Column(
@@ -649,75 +874,81 @@ class _BrowserScreenState extends State<BrowserScreen> {
           ),
         ),
         const SizedBox(height: 16),
-        _addressField(context, compact: false),
+        TourAnchor(
+          id: 'browser.address',
+          child: _addressField(context, compact: false),
+        ),
         const SizedBox(height: 16),
         Text(
           l.browserQuick,
           style: context.text.titleSmall!.copyWith(fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 10),
-        LayoutBuilder(
-          builder: (context, box) {
-            const gap = 8.0;
-            final w = (box.maxWidth - gap * 3) / 4;
-            return Wrap(
-              spacing: gap,
-              runSpacing: gap,
-              children: [
-                for (final (name, letter, mobileLink, tint) in _quick)
-                  Pressable(
-                    // A desktop gets the full sites.
-                    onTap: () => _go(
-                      Platform.isWindows
-                          ? mobileLink.replaceFirst('://m.', '://www.')
-                          : mobileLink,
-                    ),
-                    semanticLabel: name,
-                    child: Container(
-                      width: w,
-                      height: 84,
-                      decoration: BoxDecoration(
-                        color: c.surface,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: c.divider),
+        TourAnchor(
+          id: 'browser.quick',
+          child: LayoutBuilder(
+            builder: (context, box) {
+              const gap = 8.0;
+              final w = (box.maxWidth - gap * 3) / 4;
+              return Wrap(
+                spacing: gap,
+                runSpacing: gap,
+                children: [
+                  for (final (name, letter, mobileLink, tint) in _quick)
+                    Pressable(
+                      // A desktop gets the full sites.
+                      onTap: () => _go(
+                        Platform.isWindows
+                            ? mobileLink.replaceFirst('://m.', '://www.')
+                            : mobileLink,
                       ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            width: 36,
-                            height: 36,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: c.avatars[tint % c.avatars.length]
-                                  .withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Text(
-                              letter,
-                              style: TextStyle(
-                                color: c.avatars[tint % c.avatars.length],
-                                fontWeight: FontWeight.w700,
-                                fontSize: 16,
+                      semanticLabel: name,
+                      child: Container(
+                        width: w,
+                        height: 84,
+                        decoration: BoxDecoration(
+                          color: c.surface,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: c.divider),
+                        ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Container(
+                              width: 36,
+                              height: 36,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: c.avatars[tint % c.avatars.length]
+                                    .withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text(
+                                letter,
+                                style: TextStyle(
+                                  color: c.avatars[tint % c.avatars.length],
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 16,
+                                ),
                               ),
                             ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: context.text.labelSmall!.copyWith(
-                              color: c.textSoft,
+                            const SizedBox(height: 6),
+                            Text(
+                              name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: context.text.labelSmall!.copyWith(
+                                color: c.textSoft,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-              ],
-            );
-          },
+                ],
+              );
+            },
+          ),
         ),
         const SizedBox(height: 16),
         Container(
@@ -898,22 +1129,20 @@ class _MenuRow extends StatelessWidget {
 /// The bar that lights up over the page when something was caught.
 class _CaughtBar extends StatelessWidget {
   const _CaughtBar({
-    required this.count,
+    required this.headline,
+    required this.label,
     required this.playing,
-    required this.first,
     required this.onTap,
   });
-  final int count;
-  final CaughtMedia? playing;
-  final CaughtMedia first;
+  final String headline;
+  final String label;
+  final bool playing;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final l = S.of(context);
-    final shown = playing ?? first;
-    final label = shown.title.isEmpty ? shown.name : shown.title;
     return Pressable(
       scale: 0.98,
       onTap: onTap,
@@ -943,11 +1172,7 @@ class _CaughtBar extends StatelessWidget {
                 color: c.primary.withValues(alpha: 0.14),
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: EqBars(
-                playing: playing != null,
-                color: c.primary,
-                height: 14,
-              ),
+              child: EqBars(playing: playing, color: c.primary, height: 14),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -956,7 +1181,7 @@ class _CaughtBar extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    l.browserCaught(context.fmt.integer(count)),
+                    headline,
                     style: context.text.labelLarge!.copyWith(
                       color: c.primary,
                       fontWeight: FontWeight.w600,
@@ -964,7 +1189,7 @@ class _CaughtBar extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    playing != null ? l.browserPlayingNow(label) : label,
+                    label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: context.text.bodySmall!.copyWith(
@@ -1258,6 +1483,49 @@ class _PickSheetState extends State<_PickSheet> {
               ],
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The tab count in a rounded square, like other browsers.
+class _TabsButton extends StatelessWidget {
+  const _TabsButton({required this.count, required this.onTap});
+  final int count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Tooltip(
+      message: S.of(context).browserTabs(context.fmt.integer(count)),
+      child: Pressable(
+        onTap: onTap,
+        semanticLabel: S.of(context).browserTabs(context.fmt.integer(count)),
+        child: SizedBox(
+          width: 44,
+          height: 44,
+          child: Center(
+            child: Container(
+              width: 24,
+              height: 24,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(7),
+                border: Border.all(color: c.textPrimary, width: 2),
+              ),
+              child: Text(
+                count > 9 ? '9+' : '$count',
+                style: TextStyle(
+                  color: c.textPrimary,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  height: 1,
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

@@ -24,6 +24,24 @@ import '../widgets/common.dart' show kindIcon;
 /// O1 / D1: probe → choose → added, or error (design §3.2). Opens as a
 /// bottom sheet on phones and a dialog-sized sheet on desktop.
 Future<void> showAddSheet(BuildContext context, String? url) {
+  // Windows: a centred dialog, not a phone sheet stuck to the bottom
+  // (George). Phones keep the bottom sheet exactly as it was.
+  if (context.services.bridge.isDesktop) {
+    return showDialog<void>(
+      context: context,
+      builder: (_) => Dialog(
+        clipBehavior: Clip.antiAlias,
+        insetPadding: const EdgeInsets.all(32),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Tok.rHero),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640, maxHeight: 760),
+          child: SingleChildScrollView(child: AddSheet(url: url)),
+        ),
+      ),
+    );
+  }
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -94,7 +112,21 @@ class _AddSheetState extends State<AddSheet> {
       const Duration(seconds: 5),
       () => mounted ? setState(() => slow = true) : null,
     );
-    final result = await s.adder.check(url);
+    // Never spin forever (George, Windows: a youtu.be link sat on "almost
+    // there"). A site that takes this long is treated as a timeout.
+    // Windows only for now; phones stay as they were (George).
+    final check = s.adder.check(url);
+    final result = s.bridge.isDesktop
+        ? await check.timeout(
+            const Duration(seconds: 75),
+            onTimeout: () => AddFailed(
+              DownloadException(
+                ErrorCode.timeout,
+                'reading the link timed out',
+              ),
+            ),
+          )
+        : await check;
     _slowTimer?.cancel();
     if (!mounted) return;
     switch (result) {
@@ -787,8 +819,8 @@ class _AddSheetState extends State<AddSheet> {
                     height: 18,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Icon(Icons.system_update_alt_rounded),
-            label: Text(l.siteUpdateRetry),
+                : const Icon(Icons.refresh_rounded),
+            label: Text(l.siteRetry),
             onPressed: updating ? null : _updateAndRetry,
           ),
           const SizedBox(height: 8),

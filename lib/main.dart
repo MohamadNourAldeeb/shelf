@@ -25,16 +25,25 @@ import 'package:path_provider/path_provider.dart';
 
 import 'extractor/site.dart';
 import 'overlay/overlay.dart';
+import 'platform/desktop_bridge.dart';
 import 'platform/desktop_shell.dart';
+import 'platform/single_instance.dart';
 import 'platform/platform_bridge.dart';
 import 'player/player_controller.dart';
 
 /// Shown in the problem report.
-const appBuild = '0.4.0+13';
+const appBuild = '0.4.2+15';
 
-Future<void> main() async {
+Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   await ErrorLog.install(appBuild);
+
+  // Windows: one Shelf only. A second launch (or the browser extension's
+  // `--add <link>`) hands its link to the open window and leaves.
+  final launchLink = SingleInstance.linkFrom(args);
+  if (Platform.isWindows && await SingleInstance.forward(launchLink)) {
+    exit(0);
+  }
 
   if (Platform.isWindows) {
     JustAudioMediaKit.ensureInitialized(windows: true);
@@ -89,16 +98,31 @@ Future<void> main() async {
   await engine.init();
   await library.refresh();
   if (settings.bubble) unawaited(bridge.setBubble(true));
-  unawaited(
-    SiteExtractor.autoUpdate(
-      bridge,
-      lastCheck: settings.siteEngineChecked,
-      saveCheck: (t) => settings.siteEngineChecked = t,
-    ),
+  // yt-dlp updates itself: now, then a look every 6 hours (once a day at most).
+  Future<void> keepSiteEngineCurrent() => SiteExtractor.autoUpdate(
+    bridge,
+    lastCheck: settings.siteEngineChecked,
+    saveCheck: (t) => settings.siteEngineChecked = t,
   );
+  unawaited(keepSiteEngineCurrent());
+  Timer.periodic(const Duration(hours: 6), (_) => keepSiteEngineCurrent());
   unawaited(player.init());
 
   runApp(ShelfApp(services: services));
+
+  if (Platform.isWindows && bridge is DesktopBridge) {
+    void take(String link) {
+      unawaited(DesktopShell.showWindow());
+      if (link.isNotEmpty) bridge.pushText(link);
+    }
+
+    await SingleInstance.serve(take);
+    unawaited(SingleInstance.registerBrowserBridge());
+    if (launchLink != null) {
+      // Opened by the extension: wait for the shell to listen first.
+      Timer(const Duration(milliseconds: 1500), () => take(launchLink));
+    }
+  }
 }
 
 /// Android: entry point of OverlayActivity's engine (the add sheet over

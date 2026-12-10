@@ -17,6 +17,8 @@ import '../../data/settings.dart';
 import '../../engine/errors.dart';
 import '../detail/download_detail.dart';
 import 'download_row.dart';
+import '../widgets/tours.dart';
+import '../widgets/tour.dart';
 
 /// S1 Home: hero with the link field, clipboard pill, downloads, recent.
 class HomeScreen extends StatefulWidget {
@@ -41,6 +43,9 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => Tour.showOnce(context, 'home', homeTour),
+    );
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkClipboard();
@@ -144,7 +149,8 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             SliverToBoxAdapter(
               child: _Header(
                 onSettings: widget.onOpenSettings,
-                showSettings: context.isCompact,
+                // Settings sits in the bottom bar now (design "Listen tab").
+                showSettings: false,
               ),
             ),
             SliverPadding(
@@ -152,7 +158,11 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               sliver: SliverToBoxAdapter(
                 child: Center(
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 880),
+                    constraints: BoxConstraints(
+                      maxWidth: context.services.bridge.isDesktop
+                          ? double.infinity
+                          : 880,
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -484,7 +494,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   ),
                 ),
                 const SizedBox(height: 14),
-                input,
+                TourAnchor(id: 'home.add', child: input),
                 if (fieldError != null)
                   Padding(
                     padding: const EdgeInsetsDirectional.only(
@@ -734,14 +744,17 @@ class _Header extends StatelessWidget {
                 ),
               ),
               if (showSettings)
-                IconButton(
-                  tooltip: l.navSettings,
-                  constraints: const BoxConstraints(
-                    minWidth: 48,
-                    minHeight: 48,
+                TourAnchor(
+                  id: 'nav.settings',
+                  child: IconButton(
+                    tooltip: l.navSettings,
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
+                    icon: Icon(Icons.tune_rounded, color: c.textSoft),
+                    onPressed: onSettings,
                   ),
-                  icon: Icon(Icons.tune_rounded, color: c.textSoft),
-                  onPressed: onSettings,
                 ),
             ],
           ),

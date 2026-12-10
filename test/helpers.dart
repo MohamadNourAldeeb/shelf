@@ -210,6 +210,12 @@ class FakeBridge implements PlatformBridge {
   Future<bool> siteEngineAvailable() async => siteJson != null;
   @override
   Future<bool> siteCanMerge() async => true;
+
+  /// Fake search answer for the Listen tab.
+  String? searchJson;
+  @override
+  Future<String> siteSearch(String query) async =>
+      searchJson ?? (throw SiteEngineException('ERROR: offline'));
   @override
   Future<String> siteInfo(String url) async =>
       siteJson ?? (throw SiteEngineException('ERROR: Unsupported URL'));

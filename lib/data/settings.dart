@@ -74,6 +74,24 @@ class Settings extends ChangeNotifier {
   bool get perPlatform => _get('perPlatform') != 'false';
   set perPlatform(bool v) => _set('perPlatform', v);
 
+  /// Free-form values for features that keep their own format (JSON).
+  String? raw(String key) => _get(key);
+  void setRaw(String key, String value) => _set(key, value);
+
+  /// First-run tours already shown, by screen (0.4.1).
+  bool tourSeen(String id) => _get('tour.$id') == 'true';
+  void markTourSeen(String id) => _set('tour.$id', true);
+
+  /// "Show the tours again": every screen explains itself once more.
+  Future<void> resetTours() async {
+    final keys = _values.keys.where((k) => k.startsWith('tour.')).toList();
+    for (final k in keys) {
+      _values.remove(k);
+    }
+    notifyListeners();
+    await _db.delete('settings', where: "key LIKE 'tour.%'");
+  }
+
   LibrarySort get librarySort =>
       _enum(LibrarySort.values, 'sort', LibrarySort.dateAdded);
   set librarySort(LibrarySort v) => _set('sort', v.name);

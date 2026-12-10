@@ -43,6 +43,33 @@ class PlayerController extends ChangeNotifier {
   bool sleepAtEndOfTrack = false;
   final _subs = <StreamSubscription<Object?>>[];
 
+  /// Turns a streamed item (Listen tab) into a playable address and the
+  /// HTTP headers it needs. Set by the Listen service.
+  Future<({String url, Map<String, String> headers})> Function(Item)?
+  resolveStream;
+
+  /// The streamed item being resolved now (its row shows a spinner).
+  Item? preparing;
+
+  /// Why the last stream failed to start, for the Listen tab to say.
+  final ValueNotifier<Object?> streamError = ValueNotifier(null);
+
+  /// Same file: stored items by id, streamed ones by page address.
+  static bool sameItem(Item? a, Item? b) =>
+      a != null &&
+      b != null &&
+      (a.id != null ? a.id == b.id : (a.stream && b.stream && a.url == b.url));
+
+  bool get currentIsStream => current?.stream == true;
+
+  /// Tests only: show [item] as the current one without loading sound.
+  @visibleForTesting
+  void debugShow(Item item) {
+    _queue = [item];
+    _index = 0;
+    notifyListeners();
+  }
+
   Item? get current =>
       _index >= 0 && _index < _queue.length ? _queue[_index] : null;
   bool get hasNext => shuffle ? _queue.length > 1 : _index < _queue.length - 1;
@@ -99,7 +126,7 @@ class PlayerController extends ChangeNotifier {
         final item = current;
         if (d != null && item != null && item.durationMs == null) {
           item.durationMs = d.inMilliseconds;
-          await repo.update(item);
+          if (item.id != null) await repo.update(item);
         }
         _handler?.setItem(_mediaItem());
       }),
@@ -114,8 +141,7 @@ class PlayerController extends ChangeNotifier {
   /// beginning. [resume] is only for the video "continue as audio" hand-off.
   Future<void> play(Item item, List<Item> queue, {bool resume = false}) async {
     final same =
-        current?.id != null &&
-        current!.id == item.id &&
+        sameItem(current, item) &&
         player.processingState != ProcessingState.idle;
     if (same && !resume) {
       if (!player.playing) unawaited(player.play());
@@ -124,7 +150,7 @@ class PlayerController extends ChangeNotifier {
     }
     await _savePosition();
     _queue = queue.isEmpty ? [item] : [...queue];
-    _index = _queue.indexWhere((i) => i.id == item.id);
+    _index = _queue.indexWhere((i) => sameItem(i, item));
     if (_index < 0) {
       _queue.insert(0, item);
       _index = 0;
@@ -135,6 +161,28 @@ class PlayerController extends ChangeNotifier {
   Future<void> _load({required bool resume}) async {
     final item = current;
     if (item == null) return;
+    var headers = const <String, String>{};
+    if (item.stream) {
+      final resolve = resolveStream;
+      if (resolve == null) return;
+      preparing = item;
+      streamError.value = null;
+      notifyListeners();
+      try {
+        // The address expires after a few hours: always ask afresh.
+        final got = await resolve(item);
+        item.mediaRef = got.url;
+        headers = got.headers;
+      } catch (e) {
+        if (identical(preparing, item)) preparing = null;
+        streamError.value = e;
+        notifyListeners();
+        return;
+      }
+      // Another item was picked while this one resolved.
+      if (!identical(current, item)) return;
+      preparing = null;
+    }
     final uri = Uri.parse(bridge.playableUri(item.mediaRef!));
     final start =
         resume &&
@@ -143,7 +191,17 @@ class PlayerController extends ChangeNotifier {
                 item.positionMs < item.durationMs! - 5000)
         ? Duration(milliseconds: item.positionMs)
         : Duration.zero;
-    await player.setAudioSource(AudioSource.uri(uri), initialPosition: start);
+    try {
+      await player.setAudioSource(
+        AudioSource.uri(uri, headers: headers.isEmpty ? null : headers),
+        initialPosition: start,
+      );
+    } catch (e) {
+      if (!item.stream) rethrow;
+      streamError.value = e;
+      notifyListeners();
+      return;
+    }
     _handler?.setItem(_mediaItem());
     notifyListeners();
     unawaited(player.play());
@@ -158,11 +216,17 @@ class PlayerController extends ChangeNotifier {
     final item = current;
     if (item == null) return null;
     return MediaItem(
-      id: '${item.id}',
+      id: item.id != null ? '${item.id}' : item.url,
       title: item.title,
       album: 'Shelf',
-      artist: item.host.isEmpty ? 'رفّ' : 'رفّ · ${item.host}',
-      artUri: _artFor(item),
+      artist: item.stream
+          ? (item.artist?.isNotEmpty == true ? item.artist! : 'YouTube')
+          : item.host.isEmpty
+          ? 'رفّ'
+          : 'رفّ · ${item.host}',
+      artUri: item.stream && item.thumbUrl != null
+          ? Uri.parse(item.thumbUrl!)
+          : _artFor(item),
       duration:
           player.duration ??
           (item.durationMs == null

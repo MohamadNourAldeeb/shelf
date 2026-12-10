@@ -7,6 +7,12 @@ import 'package:path_provider/path_provider.dart';
 
 import 'platform_bridge.dart';
 
+// yt-dlp on Windows may write in the console's code page (George's 0.4.1
+// crash report: a UTF-8 decode error). Ask Python for UTF-8, and never let
+// a stray byte throw.
+const _utf8 = Utf8Codec(allowMalformed: true);
+const _env = {'PYTHONIOENCODING': 'utf-8', 'PYTHONUTF8': '1'};
+
 /// yt-dlp on Windows: `yt-dlp.exe` from the app folder, the app data
 /// folder (downloaded from Settings) or PATH. ffmpeg (for merging video and
 /// audio, and audio extraction) is used if found next to it or on PATH;
@@ -56,8 +62,22 @@ class DesktopSiteEngine {
     final r = await Process.run(
       await _require(),
       ['-J', '--no-playlist', '--no-warnings', url],
-      stdoutEncoding: utf8,
-      stderrEncoding: utf8,
+      stdoutEncoding: _utf8,
+      environment: _env,
+      stderrEncoding: _utf8,
+    );
+    if (r.exitCode != 0) throw SiteEngineException(r.stderr as String);
+    return r.stdout as String;
+  }
+
+  /// YouTube search for the Listen tab.
+  Future<String> search(String query) async {
+    final r = await Process.run(
+      await _require(),
+      ['-J', '--flat-playlist', '--no-warnings', 'ytsearch20:$query'],
+      stdoutEncoding: _utf8,
+      environment: _env,
+      stderrEncoding: _utf8,
     );
     if (r.exitCode != 0) throw SiteEngineException(r.stderr as String);
     return r.stdout as String;
@@ -94,11 +114,16 @@ class DesktopSiteEngine {
       if (infoJsonPath != null) ...['--load-info-json', infoJsonPath] else url,
     ];
     _cancelled.remove(id);
-    final proc = await Process.start(exe, args, workingDirectory: dir);
+    final proc = await Process.start(
+      exe,
+      args,
+      workingDirectory: dir,
+      environment: _env,
+    );
     _running[id] = proc;
     final err = StringBuffer();
     final outDone = proc.stdout
-        .transform(utf8.decoder)
+        .transform(_utf8.decoder)
         .transform(const LineSplitter())
         .forEach((line) {
           if (!line.startsWith('SHELF ')) return;
@@ -113,7 +138,7 @@ class DesktopSiteEngine {
             ));
           }
         });
-    final errDone = proc.stderr.transform(utf8.decoder).forEach(err.write);
+    final errDone = proc.stderr.transform(_utf8.decoder).forEach(err.write);
     final code = await proc.exitCode;
     await Future.wait([outDone, errDone]);
     _running.remove(id);
@@ -139,7 +164,12 @@ class DesktopSiteEngine {
   Future<String?> version() async {
     final exe = await ytdlp();
     if (exe == null) return null;
-    final r = await Process.run(exe, ['--version']);
+    final r = await Process.run(
+      exe,
+      ['--version'],
+      stdoutEncoding: _utf8,
+      stderrEncoding: _utf8,
+    );
     return r.exitCode == 0 ? (r.stdout as String).trim() : null;
   }
 
@@ -152,8 +182,9 @@ class DesktopSiteEngine {
         final r = await Process.run(
           exe,
           ['-U'],
-          stdoutEncoding: utf8,
-          stderrEncoding: utf8,
+          stdoutEncoding: _utf8,
+          environment: _env,
+          stderrEncoding: _utf8,
         );
         final out = '${r.stdout}';
         if (r.exitCode != 0) {

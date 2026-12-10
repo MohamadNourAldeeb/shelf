@@ -9,6 +9,11 @@ import '../../l10n/app_localizations.dart';
 import '../library/item_actions.dart';
 import '../widgets/common.dart' show CoverImage;
 import '../widgets/fx.dart';
+import '../widgets/tour.dart';
+import '../widgets/tours.dart';
+import '../../listen/listen.dart';
+import '../listen/listen_screen.dart'
+    show ListenModeSwitch, saveListened, StreamCover;
 
 /// Full player (design "Player"): slides up over the app, swipe down to
 /// put it back in the mini player.
@@ -109,19 +114,25 @@ class MiniPlayer extends StatelessWidget {
                               tag: 'player-art',
                               child: SizedBox.square(
                                 dimension: 44,
-                                child: CoverImage(
-                                  id: item.id ?? -1,
-                                  radius: 12,
-                                  fallback: GlowTile(
-                                    color: tint,
-                                    icon: Icons.music_note_rounded,
-                                    width: 44,
-                                    height: 44,
-                                    radius: 12,
-                                    iconSize: 22,
-                                    strong: true,
-                                  ),
-                                ),
+                                child: item.stream
+                                    ? StreamCover(
+                                        url: item.thumbUrl,
+                                        size: 44,
+                                        radius: 12,
+                                      )
+                                    : CoverImage(
+                                        id: item.id ?? -1,
+                                        radius: 12,
+                                        fallback: GlowTile(
+                                          color: tint,
+                                          icon: Icons.music_note_rounded,
+                                          width: 44,
+                                          height: 44,
+                                          radius: 12,
+                                          iconSize: 22,
+                                          strong: true,
+                                        ),
+                                      ),
                               ),
                             ),
                             const SizedBox(width: 12),
@@ -139,7 +150,12 @@ class MiniPlayer extends StatelessWidget {
                                     ),
                                   ),
                                   Text(
-                                    l.positionOf(f.clock(pos), f.clock(dur)),
+                                    item.stream
+                                        ? '${l.streamFromYoutube} · ${l.positionOf(f.clock(pos), f.clock(dur))}'
+                                        : l.positionOf(
+                                            f.clock(pos),
+                                            f.clock(dur),
+                                          ),
                                     style: context.text.labelSmall!.copyWith(
                                       color: c.textMuted,
                                       fontWeight: FontWeight.w400,
@@ -223,6 +239,19 @@ class PlayerScreen extends StatefulWidget {
 }
 
 class _PlayerScreenState extends State<PlayerScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => Tour.showOnce(
+        context,
+        'player',
+        playerTour,
+        delay: const Duration(milliseconds: 500),
+      ),
+    );
+  }
+
   double _drag = 0;
   double? _scrub; // 0..1 while the thumb is held
 
@@ -261,6 +290,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 daysAgo: (n) => l.daysAgo(f.integer(n)),
               );
         final sleeping = pc.sleepAt != null || pc.sleepAtEndOfTrack;
+        final stream = item.stream;
         final size = MediaQuery.sizeOf(context);
         final disc = (size.height < 700 ? 220.0 : 290.0).clamp(
           160.0,
@@ -376,91 +406,137 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                     l.playingFrom,
                                     style: context.text.bodySmall,
                                   ),
-                                  Text(
-                                    pc.currentIsVideo
-                                        ? l.fromLibraryVideo
-                                        : l.fromLibraryAudio,
-                                    style: context.text.titleSmall!.copyWith(
-                                      fontWeight: FontWeight.w600,
-                                    ),
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if (stream) ...[
+                                        Icon(
+                                          Icons.headphones_rounded,
+                                          size: 16,
+                                          color: c.primaryStrong,
+                                        ),
+                                        const SizedBox(width: 6),
+                                      ],
+                                      Flexible(
+                                        child: Text(
+                                          stream
+                                              ? l.fromListen
+                                              : pc.currentIsVideo
+                                              ? l.fromLibraryVideo
+                                              : l.fromLibraryAudio,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: context.text.titleSmall!
+                                              .copyWith(
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),
                             ),
-                            _HeaderButton(
-                              icon: Icons.more_horiz_rounded,
-                              tooltip: l.moreFor(item.title),
-                              onTap: () => showItemSheet(context, item, [item]),
-                            ),
+                            if (stream)
+                              _HeaderButton(
+                                icon: Icons.download_rounded,
+                                tooltip: l.listenSave,
+                                onTap: () => saveListened(
+                                  context,
+                                  ListenResult.fromItem(item),
+                                ),
+                              )
+                            else
+                              _HeaderButton(
+                                icon: Icons.more_horiz_rounded,
+                                tooltip: l.moreFor(item.title),
+                                onTap: () =>
+                                    showItemSheet(context, item, [item]),
+                              ),
                           ],
                         ),
                       ),
-                      Expanded(
-                        child: Center(
-                          child: SizedBox.square(
-                            dimension: disc,
-                            child: Stack(
-                              alignment: Alignment.center,
-                              clipBehavior: Clip.none,
-                              children: [
-                                Positioned.fill(
-                                  left: -30,
-                                  top: -30,
-                                  right: -30,
-                                  bottom: -30,
-                                  child: DecoratedBox(
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      gradient: RadialGradient(
-                                        colors: [
-                                          tint.withValues(alpha: 0.25),
-                                          tint.withValues(alpha: 0),
-                                        ],
+                      if (stream) ...[
+                        const SizedBox(height: 4),
+                        ListenModeSwitch(item: item),
+                        Expanded(
+                          child: Center(
+                            child: FittedBox(
+                              child: StreamCover(
+                                url: item.thumbUrl,
+                                size: disc,
+                                glow: tint,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ] else
+                        Expanded(
+                          child: Center(
+                            child: SizedBox.square(
+                              dimension: disc,
+                              child: Stack(
+                                alignment: Alignment.center,
+                                clipBehavior: Clip.none,
+                                children: [
+                                  Positioned.fill(
+                                    left: -30,
+                                    top: -30,
+                                    right: -30,
+                                    bottom: -30,
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        gradient: RadialGradient(
+                                          colors: [
+                                            tint.withValues(alpha: 0.25),
+                                            tint.withValues(alpha: 0),
+                                          ],
+                                        ),
                                       ),
                                     ),
                                   ),
-                                ),
-                                AnimatedScale(
-                                  scale: p.playing ? 1 : 0.92,
-                                  duration: context.motion(
-                                    const Duration(milliseconds: 500),
-                                  ),
-                                  curve: Curves.easeOutBack,
-                                  child: Spin(
-                                    running: p.playing,
-                                    child: CustomPaint(
-                                      painter: _RecordPainter(
-                                        groove: c.surface,
-                                        base: c.field,
-                                        rim: c.divider,
-                                      ),
-                                      child: Center(
-                                        child: Hero(
-                                          tag: 'player-art',
-                                          child: _RecordLabel(
-                                            id: item.id ?? -1,
-                                            size: disc * 0.46,
-                                            hole: c.bg,
-                                            fallback: GlowTile(
-                                              color: tint,
-                                              icon: Icons.music_note_rounded,
-                                              width: disc * 0.414,
-                                              height: disc * 0.414,
-                                              radius: 999,
-                                              iconSize: disc * 0.16,
-                                              strong: true,
+                                  AnimatedScale(
+                                    scale: p.playing ? 1 : 0.92,
+                                    duration: context.motion(
+                                      const Duration(milliseconds: 500),
+                                    ),
+                                    curve: Curves.easeOutBack,
+                                    child: Spin(
+                                      running: p.playing,
+                                      child: CustomPaint(
+                                        painter: _RecordPainter(
+                                          groove: c.surface,
+                                          base: c.field,
+                                          rim: c.divider,
+                                        ),
+                                        child: Center(
+                                          child: Hero(
+                                            tag: 'player-art',
+                                            child: _RecordLabel(
+                                              id: item.id ?? -1,
+                                              size: disc * 0.46,
+                                              hole: c.bg,
+                                              fallback: GlowTile(
+                                                color: tint,
+                                                icon: Icons.music_note_rounded,
+                                                width: disc * 0.414,
+                                                height: disc * 0.414,
+                                                radius: 999,
+                                                iconSize: disc * 0.16,
+                                                strong: true,
+                                              ),
                                             ),
                                           ),
                                         ),
                                       ),
                                     ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         ),
-                      ),
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
@@ -477,20 +553,30 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                     height: 32 / 22,
                                   ),
                                 ),
-                                Text(
-                                  [
-                                    if (item.extension.isNotEmpty)
-                                      item.extension.toUpperCase(),
-                                    f.bytes(item.totalBytes),
-                                    if (when != null && when.isNotEmpty)
-                                      l.downloadedWhen(when),
-                                  ].join(' · '),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: context.text.bodySmall!.copyWith(
-                                    fontSize: 13,
+                                if (stream)
+                                  Text(
+                                    item.artist ?? '',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: context.text.bodySmall!.copyWith(
+                                      fontSize: 13,
+                                    ),
+                                  )
+                                else
+                                  Text(
+                                    [
+                                      if (item.extension.isNotEmpty)
+                                        item.extension.toUpperCase(),
+                                      f.bytes(item.totalBytes),
+                                      if (when != null && when.isNotEmpty)
+                                        l.downloadedWhen(when),
+                                    ].join(' · '),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: context.text.bodySmall!.copyWith(
+                                      fontSize: 13,
+                                    ),
                                   ),
-                                ),
                               ],
                             ),
                           ),
@@ -510,6 +596,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
                           children: [
                             _SeekBar(
                               value: fraction,
+                              buffered: stream && dur.inMilliseconds > 0
+                                  ? p.bufferedPosition.inMilliseconds /
+                                        dur.inMilliseconds
+                                  : 0,
                               enabled: dur > Duration.zero,
                               label: l.positionOf(f.clock(pos), f.clock(dur)),
                               onChanged: (v) => setState(() => _scrub = v),
@@ -626,6 +716,33 @@ class _PlayerScreenState extends State<PlayerScreen> {
                           ],
                         ),
                       ),
+                      if (stream) ...[
+                        const SizedBox(height: 14),
+                        SizedBox(
+                          height: 52,
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor: c.primary.withValues(
+                                alpha: 0.10,
+                              ),
+                              foregroundColor: c.primaryStrong,
+                              side: BorderSide(
+                                color: c.primary.withValues(alpha: 0.25),
+                              ),
+                              shape: const StadiumBorder(),
+                              textStyle: context.text.titleSmall!.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            icon: const Icon(Icons.download_rounded),
+                            label: Text(l.listenSaveAudio),
+                            onPressed: () => saveListened(
+                              context,
+                              ListenResult.fromItem(item),
+                            ),
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 16),
                       Wrap(
                         alignment: WrapAlignment.center,
@@ -880,8 +997,12 @@ class _SeekBar extends StatefulWidget {
     required this.label,
     required this.onChanged,
     required this.onDone,
+    this.buffered = 0,
   });
   final double value;
+
+  /// How much of a stream is already loaded (Listen tab), 0..1.
+  final double buffered;
   final bool enabled;
   final String label;
   final ValueChanged<double> onChanged, onDone;
@@ -944,6 +1065,15 @@ class _SeekBarState extends State<_SeekBar> {
                       borderRadius: BorderRadius.circular(3),
                     ),
                   ),
+                  if (widget.buffered > widget.value)
+                    Container(
+                      height: 6,
+                      width: w * widget.buffered.clamp(0.0, 1.0),
+                      decoration: BoxDecoration(
+                        color: c.textPrimary.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
                   Container(
                     height: 6,
                     width: w * widget.value,

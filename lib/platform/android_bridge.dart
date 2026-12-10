@@ -192,10 +192,15 @@ class AndroidBridge implements PlatformBridge {
 
   @override
   Future<({bool hasUrl, String? clipId})> clipboardHint() async {
-    final m = Map<String, Object?>.from(
-      await _channel.invokeMethod<Map>('clipboardHint') ?? const {},
-    );
-    return (hasUrl: m['hasUrl'] == true, clipId: m['clipId'] as String?);
+    try {
+      final m = Map<String, Object?>.from(
+        await _channel.invokeMethod<Map>('clipboardHint') ?? const {},
+      );
+      return (hasUrl: m['hasUrl'] == true, clipId: m['clipId'] as String?);
+    } on PlatformException {
+      // A clipboard the system can't describe yet: just don't offer.
+      return (hasUrl: false, clipId: null);
+    }
   }
 
   @override
@@ -274,6 +279,12 @@ class AndroidBridge implements PlatformBridge {
       'url': url,
       'referer': RequestHints.refererFor(url),
     }))!,
+  );
+
+  @override
+  Future<String> siteSearch(String query) => _site(
+    () async =>
+        (await _channel.invokeMethod<String>('siteSearch', {'query': query}))!,
   );
 
   @override

@@ -27,6 +27,8 @@ import 'player/video_screen.dart';
 import 'settings/settings_screen.dart';
 import 'widgets/common.dart';
 import 'widgets/fx.dart';
+import 'widgets/tour.dart';
+import 'listen/listen_screen.dart';
 
 /// Three destinations (X1) with a width-dependent navigation (§10.1):
 /// bottom bar < 600, rail 600–1039, sidebar ≥ 1040.
@@ -281,6 +283,16 @@ class _ShellState extends State<Shell> with WindowListener {
     setState(() => index = i);
   }
 
+  /// A tap on a page's button. Tapping the browser while in it brings its
+  /// start page back (George).
+  void _tapDest(int i) {
+    if (i == index && i == 3) {
+      unawaited(BrowserSession.instance.home());
+      return;
+    }
+    _go(i);
+  }
+
   /// The in-app browser needs Android's web view.
   bool get _hasBrowser => Platform.isAndroid || Platform.isWindows;
 
@@ -299,15 +311,8 @@ class _ShellState extends State<Shell> with WindowListener {
     }
   }
 
-  void _openSettings() {
-    if (context.isCompact) {
-      Navigator.of(
-        context,
-      ).push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen()));
-    } else {
-      _go(2);
-    }
-  }
+  // Settings is a page of its own on every size now (design "Listen tab").
+  void _openSettings() => _go(2);
 
   void _addFromAnywhere() {
     _go(0);
@@ -344,11 +349,15 @@ class _ShellState extends State<Shell> with WindowListener {
       ),
       const SettingsScreen(standalone: false),
       // Index 3: the in-app browser (phones, Android).
-      if (_hasBrowser) BrowserScreen(onExit: () => _go(0)),
+      // Index 3: the in-app browser (Android, Windows).
+      if (_hasBrowser)
+        BrowserScreen(onExit: () => _go(0))
+      else
+        const SizedBox(),
+      // Index 4: Listen, YouTube without downloading (0.4.1).
+      ListenScreen(onOpenLibrary: () => _go(1)),
     ];
-    final current = (compact && index == 2) || index >= pages.length
-        ? 0
-        : index;
+    final current = index >= pages.length ? 0 : index;
 
     Widget body = PageTransitionSwitcher(
       duration: context.motion(Tok.medium),
@@ -381,7 +390,7 @@ class _ShellState extends State<Shell> with WindowListener {
         body: body,
         bottomNavigationBar: _BottomBar(
           index: current,
-          onTap: _go,
+          onTap: _tapDest,
           onAdd: _addFromAnywhere,
           browser: _hasBrowser,
         ),
@@ -392,6 +401,7 @@ class _ShellState extends State<Shell> with WindowListener {
       final destinations = <(IconData, String, int, String)>[
         (Icons.home_rounded, l.navHome, 0, 'Ctrl+1'),
         (Icons.video_library_rounded, l.navLibrary, 1, 'Ctrl+2'),
+        (Icons.headphones_rounded, l.navListen, 4, 'Ctrl+3'),
         if (_hasBrowser) (Icons.public_rounded, l.navBrowser, 3, 'Ctrl+T'),
         (Icons.tune_rounded, l.navSettings, 2, 'Ctrl+,'),
       ];
@@ -399,14 +409,14 @@ class _ShellState extends State<Shell> with WindowListener {
       final nav = expanded
           ? _Sidebar(
               index: current,
-              onTap: _go,
+              onTap: _tapDest,
               destinations: destinations,
               onAdd: _addFromAnywhere,
             )
           : NavigationRail(
               backgroundColor: context.colors.hero,
               selectedIndex: railIndex < 0 ? 0 : railIndex,
-              onDestinationSelected: (i) => _go(destinations[i].$3),
+              onDestinationSelected: (i) => _tapDest(destinations[i].$3),
               labelType: NavigationRailLabelType.all,
               indicatorColor: context.colors.primaryTint,
               selectedIconTheme: IconThemeData(
@@ -470,15 +480,21 @@ class _ShellState extends State<Shell> with WindowListener {
               _go(0),
           const SingleActivator(LogicalKeyboardKey.digit2, control: true): () =>
               _go(1),
-          const SingleActivator(LogicalKeyboardKey.digit3, control: true):
-              _openSettings,
+          const SingleActivator(LogicalKeyboardKey.digit3, control: true): () =>
+              _go(4),
           const SingleActivator(LogicalKeyboardKey.keyB, control: true): () =>
               _sidebarToggle.value++,
           const SingleActivator(LogicalKeyboardKey.keyN, control: true):
               _addFromAnywhere,
           if (_hasBrowser)
-            const SingleActivator(LogicalKeyboardKey.keyT, control: true): () =>
-                _go(3),
+            const SingleActivator(LogicalKeyboardKey.keyT, control: true): () {
+              // In the browser: a new tab, like other browsers.
+              if (index == 3) {
+                BrowserSession.instance.newTab();
+              } else {
+                _go(3);
+              }
+            },
           const SingleActivator(LogicalKeyboardKey.comma, control: true):
               _openSettings,
         },
@@ -494,7 +510,7 @@ class _ShellState extends State<Shell> with WindowListener {
 /// Prefix of a shared text that means "open this in the in-app browser".
 const browseScheme = 'shelf-browse:';
 
-class _BottomBar extends StatefulWidget {
+class _BottomBar extends StatelessWidget {
   const _BottomBar({
     required this.index,
     required this.onTap,
@@ -502,60 +518,12 @@ class _BottomBar extends StatefulWidget {
     this.browser = false,
   });
 
-  /// True where the in-app browser exists: it takes the middle slot.
+  /// True where the in-app browser exists: it takes the raised centre slot.
+  /// Elsewhere the centre is "download a link".
   final bool browser;
   final int index;
   final ValueChanged<int> onTap;
   final VoidCallback onAdd;
-
-  @override
-  State<_BottomBar> createState() => _BottomBarState();
-}
-
-class _BottomBarState extends State<_BottomBar> {
-  /// 0 home, 1 download (centre), 2 library. The circle sits on the page
-  /// you are on (George: on Home it must be on Home, not on Download).
-  late int slot = _slotFor(widget.index);
-  Timer? _settle;
-
-  int _slotFor(int page) => page == 1 ? 2 : (page == 3 ? 1 : 0);
-
-  @override
-  void didUpdateWidget(_BottomBar old) {
-    super.didUpdateWidget(old);
-    // The page changed from somewhere else ("see all", shortcuts).
-    if (old.index != widget.index && (slot != 1 || widget.browser)) {
-      slot = _slotFor(widget.index);
-    }
-  }
-
-  @override
-  void dispose() {
-    _settle?.cancel();
-    super.dispose();
-  }
-
-  void _press(int i) {
-    _settle?.cancel();
-    setState(() => slot = i);
-    switch (i) {
-      case 0:
-        widget.onTap(0);
-      case 1:
-        if (widget.browser) {
-          widget.onTap(3);
-          break;
-        }
-        widget.onAdd();
-        // Download is an action, not a page: the circle hops there, then
-        // goes back to the page you are on.
-        _settle = Timer(const Duration(milliseconds: 900), () {
-          if (mounted) setState(() => slot = _slotFor(widget.index));
-        });
-      case 2:
-        widget.onTap(1);
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -563,92 +531,90 @@ class _BottomBarState extends State<_BottomBar> {
     final l = S.of(context);
     final s = context.services;
     final bottom = MediaQuery.paddingOf(context).bottom;
-    const lift = 14.0; // the circle rises above the bar
-    const circle = 66.0;
+    const lift = 34.0; // the centre button rises above the bar
+    const fab = 66.0;
     final barColor = c.isDark ? c.hero : c.surface;
-    final page = widget.index;
-    final slots = [
-      (Icons.home_outlined, Icons.home_rounded, l.navHome),
-      widget.browser
-          ? (Icons.public_rounded, Icons.public_rounded, l.navBrowser)
-          : (Icons.download_outlined, Icons.download_rounded, l.navAdd),
-      (Icons.video_library_outlined, Icons.video_library_rounded, l.navLibrary),
-    ];
 
-    Widget item(int i, {bool dot = false}) {
-      final here = slot == i;
-      // The page you are on stays marked even when the circle is elsewhere.
-      final current =
-          (i == 0 && page == 0) ||
-          (i == 2 && page == 1) ||
-          (i == 1 && page == 3);
+    // Design "Listen tab · استمع": home, listen, [browser], library, settings.
+    Widget item(
+      int page,
+      IconData off,
+      IconData on,
+      String label,
+      String anchor, {
+      bool dot = false,
+    }) {
+      final current = index == page;
       return Expanded(
-        child: Semantics(
-          selected: here,
-          button: true,
-          label: slots[i].$3,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => _press(i),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                // Icon fades out as the circle arrives to carry it.
-                AnimatedOpacity(
-                  opacity: here ? 0 : 1,
-                  duration: context.motion(Tok.short),
-                  child: AnimatedSlide(
-                    offset: here ? const Offset(0, -0.6) : Offset.zero,
-                    duration: context.motion(Tok.medium),
-                    curve: Tok.enter,
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        Icon(
-                          slots[i].$1,
+        flex: 4,
+        child: TourAnchor(
+          id: anchor,
+          child: Semantics(
+            selected: current,
+            button: true,
+            label: label,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => onTap(page),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      AnimatedSwitcher(
+                        duration: context.motion(Tok.short),
+                        child: Icon(
+                          current ? on : off,
+                          key: ValueKey(current),
                           color: current ? c.primaryStrong : c.textMuted,
                         ),
-                        if (dot)
-                          PositionedDirectional(
-                            top: -2,
-                            end: -4,
-                            child: Container(
-                              width: 8,
-                              height: 8,
-                              decoration: BoxDecoration(
-                                color: c.errorDot,
-                                shape: BoxShape.circle,
-                              ),
+                      ),
+                      if (dot)
+                        PositionedDirectional(
+                          top: -2,
+                          end: -4,
+                          child: Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              color: c.errorDot,
+                              shape: BoxShape.circle,
                             ),
                           ),
-                      ],
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 3),
+                  ExcludeSemantics(
+                    child: AnimatedDefaultTextStyle(
+                      duration: context.motion(Tok.short),
+                      style: context.text.labelMedium!.copyWith(
+                        fontSize: 12,
+                        color: current ? c.primaryStrong : c.textMuted,
+                        fontWeight: current ? FontWeight.w600 : FontWeight.w500,
+                      ),
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.fade,
+                        softWrap: false,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 6),
-                AnimatedDefaultTextStyle(
-                  duration: context.motion(Tok.short),
-                  style: context.text.labelMedium!.copyWith(
-                    color: here || current ? c.textPrimary : c.textMuted,
-                    fontWeight: here || current
-                        ? FontWeight.w600
-                        : FontWeight.w500,
+                  const SizedBox(height: 3),
+                  AnimatedContainer(
+                    duration: context.motion(Tok.medium),
+                    curve: Curves.easeOutBack,
+                    width: current ? 4 : 0,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: c.primaryStrong,
+                      shape: BoxShape.circle,
+                    ),
                   ),
-                  child: ExcludeSemantics(child: Text(slots[i].$3)),
-                ),
-                const SizedBox(height: 3),
-                AnimatedContainer(
-                  duration: context.motion(Tok.medium),
-                  curve: Curves.easeOutBack,
-                  width: current ? 4 : 0,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: c.primaryStrong,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-                const SizedBox(height: 8),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -663,127 +629,174 @@ class _BottomBarState extends State<_BottomBar> {
         );
         final busy = s.engine.aggregate.count > 0;
         final caughtCount = BrowserSession.instance.caught.length;
-        return SizedBox(
-          height: 84 + lift + bottom,
-          child: LayoutBuilder(
-            builder: (context, box) {
-              final w = box.maxWidth - 24;
-              return Stack(
-                children: [
-                  Positioned.fill(
-                    top: lift,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: barColor,
-                        borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(28),
-                        ),
-                        border: Border(top: BorderSide(color: c.divider)),
-                      ),
-                    ),
-                  ),
-                  Positioned.fill(
-                    top: 0,
-                    bottom: bottom,
-                    left: 12,
-                    right: 12,
-                    child: Row(
+        final onCentre = browser && index == 3;
+        final centre = Expanded(
+          flex: 5,
+          child: TourAnchor(
+            id: browser ? 'nav.browser' : 'nav.add',
+            child: Semantics(
+              button: true,
+              selected: onCentre,
+              label: browser ? l.navBrowser : l.navAdd,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: browser ? () => onTap(3) : onAdd,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    Stack(
+                      clipBehavior: Clip.none,
                       children: [
-                        item(0, dot: failed),
-                        item(1),
-                        item(2),
-                      ],
-                    ),
-                  ),
-                  // The sliding circle. It only draws; taps go to the items.
-                  AnimatedPositionedDirectional(
-                    duration: context.motion(const Duration(milliseconds: 520)),
-                    curve: context.reduceMotion
-                        ? Curves.linear
-                        : Curves.easeOutBack,
-                    top: 0,
-                    start: 12 + w * (2 * slot + 1) / 6 - circle / 2,
-                    child: IgnorePointer(
-                      child: PulseRing(
-                        spread: 18,
-                        period: Duration(milliseconds: busy ? 1400 : 2600),
-                        color: c.primary.withValues(alpha: 0.8),
-                        child: Container(
-                          width: circle,
-                          height: circle,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: const LinearGradient(
-                              begin: Alignment(-0.4, -1),
-                              end: Alignment(0.4, 1),
-                              colors: [Color(0xFF9BFBB2), Color(0xFF4FD97A)],
-                            ),
-                            border: Border.all(color: barColor, width: 5),
-                            boxShadow: [
-                              BoxShadow(
-                                color: c.primary.withValues(alpha: 0.35),
-                                blurRadius: 30,
-                                offset: const Offset(0, 10),
+                        PulseRing(
+                          spread: busy ? 10 : 6,
+                          period: Duration(milliseconds: busy ? 1400 : 2600),
+                          color: c.primary.withValues(alpha: 0.8),
+                          child: Container(
+                            width: fab,
+                            height: fab,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: const LinearGradient(
+                                begin: Alignment(-0.4, -1),
+                                end: Alignment(0.4, 1),
+                                colors: [Color(0xFF9BFBB2), Color(0xFF4FD97A)],
                               ),
-                            ],
-                          ),
-                          child: AnimatedSwitcher(
-                            duration: context.motion(Tok.medium),
-                            switchInCurve: Curves.easeOutBack,
-                            transitionBuilder: (child, a) => ScaleTransition(
-                              scale: a,
-                              child: FadeTransition(opacity: a, child: child),
+                              border: Border.all(color: barColor, width: 5),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: c.primary.withValues(alpha: 0.35),
+                                  blurRadius: 30,
+                                  offset: const Offset(0, 10),
+                                ),
+                              ],
                             ),
                             child: Icon(
-                              slots[slot].$2,
-                              key: ValueKey(slot),
+                              browser
+                                  ? Icons.public_rounded
+                                  : Icons.download_rounded,
                               color: c.onPrimary,
                               size: 28,
                             ),
                           ),
                         ),
-                      ),
-                    ),
-                  ),
-                  // How many files the browser caught on the open page.
-                  if (widget.browser && caughtCount > 0)
-                    AnimatedPositionedDirectional(
-                      duration: context.motion(
-                        const Duration(milliseconds: 520),
-                      ),
-                      curve: context.reduceMotion
-                          ? Curves.linear
-                          : Curves.easeOutBack,
-                      top: 0,
-                      start: 12 + w * 3 / 6 + circle / 2 - 24,
-                      child: IgnorePointer(
-                        child: AnimatedOpacity(
-                          opacity: slot == 1 ? 1 : 0,
-                          duration: context.motion(Tok.short),
-                          child: Container(
-                            height: 22,
-                            constraints: const BoxConstraints(minWidth: 22),
-                            padding: const EdgeInsets.symmetric(horizontal: 6),
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: c.textPrimary,
-                              borderRadius: BorderRadius.circular(999),
-                              border: Border.all(color: barColor, width: 2),
-                            ),
-                            child: Text(
-                              context.fmt.integer(caughtCount),
-                              style: context.text.labelSmall!.copyWith(
-                                color: c.bg,
-                                fontWeight: FontWeight.w700,
+                        // How many files the browser caught on the open page.
+                        if (browser && caughtCount > 0)
+                          PositionedDirectional(
+                            top: -2,
+                            end: -6,
+                            child: Container(
+                              height: 22,
+                              constraints: const BoxConstraints(minWidth: 22),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                              ),
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: c.textPrimary,
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(color: barColor, width: 2),
+                              ),
+                              child: Text(
+                                context.fmt.integer(caughtCount),
+                                style: TextStyle(
+                                  color: barColor,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
                           ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    ExcludeSemantics(
+                      child: Text(
+                        browser ? l.navBrowser : l.navAdd,
+                        maxLines: 1,
+                        style: context.text.labelMedium!.copyWith(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: onCentre ? c.primaryStrong : c.textPrimary,
                         ),
                       ),
                     ),
-                ],
-              );
-            },
+                    const SizedBox(height: 14),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        return SizedBox(
+          height: 84 + lift + bottom,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                top: lift,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: barColor,
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(28),
+                    ),
+                    border: Border(top: BorderSide(color: c.divider)),
+                  ),
+                ),
+              ),
+              Positioned(
+                top: lift,
+                bottom: bottom,
+                left: 8,
+                right: 8,
+                child: Row(
+                  children: [
+                    item(
+                      0,
+                      Icons.home_outlined,
+                      Icons.home_rounded,
+                      l.navHome,
+                      'nav.home',
+                      dot: failed,
+                    ),
+                    item(
+                      4,
+                      Icons.headphones_outlined,
+                      Icons.headphones_rounded,
+                      l.navListen,
+                      'nav.listen',
+                    ),
+                    const Expanded(flex: 5, child: SizedBox()),
+                    item(
+                      1,
+                      Icons.video_library_outlined,
+                      Icons.video_library_rounded,
+                      l.navLibrary,
+                      'nav.library',
+                    ),
+                    item(
+                      2,
+                      Icons.tune_outlined,
+                      Icons.tune_rounded,
+                      l.navSettings,
+                      'nav.settings',
+                    ),
+                  ],
+                ),
+              ),
+              Positioned(
+                top: 0,
+                bottom: bottom,
+                left: 8,
+                right: 8,
+                child: Row(
+                  children: [
+                    const Spacer(flex: 8),
+                    centre,
+                    const Spacer(flex: 8),
+                  ],
+                ),
+              ),
+            ],
           ),
         );
       },
@@ -902,12 +915,15 @@ class _SidebarState extends State<_Sidebar> {
     );
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
-      child: open
-          ? tile
-          : Tooltip(
-              message: shortcut == null ? label : '$label  ·  $shortcut',
-              child: tile,
-            ),
+      child: TourAnchor(
+        id: _navAnchor(page),
+        child: open
+            ? tile
+            : Tooltip(
+                message: shortcut == null ? label : '$label  ·  $shortcut',
+                child: tile,
+              ),
+      ),
     );
   }
 
@@ -1088,3 +1104,12 @@ class _SidebarState extends State<_Sidebar> {
     );
   }
 }
+
+/// Tour anchors for the pages' buttons (sidebar and bottom bar alike).
+String _navAnchor(int page) => switch (page) {
+  0 => 'nav.home',
+  1 => 'nav.library',
+  2 => 'nav.settings',
+  4 => 'nav.listen',
+  _ => 'nav.browser',
+};

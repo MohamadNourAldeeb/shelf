@@ -4,6 +4,7 @@ import '../core/format.dart';
 import '../data/item_repository.dart';
 import '../data/settings.dart';
 import '../engine/download_engine.dart';
+import '../listen/listen.dart';
 import '../platform/platform_bridge.dart';
 import '../player/player_controller.dart';
 import 'library_controller.dart';
@@ -29,10 +30,15 @@ class Services {
     required DownloadEngine engine,
     required PlayerController player,
     required LibraryController library,
-  }) => Services(repo: repo, settings: settings, bridge: bridge, adder: engine)
-    ..engine = engine
-    ..player = player
-    ..library = library;
+  }) {
+    final s =
+        Services(repo: repo, settings: settings, bridge: bridge, adder: engine)
+          ..engine = engine
+          ..player = player
+          ..library = library;
+    player.resolveStream = s.listen.resolve;
+    return s;
+  }
 
   final ItemRepository repo;
   final Settings settings;
@@ -46,6 +52,12 @@ class Services {
   late final DownloadEngine engine;
   late final PlayerController player;
   late final LibraryController library;
+
+  /// The Listen tab: YouTube search and streaming (0.4.1).
+  late final ListenService listen = ListenService(
+    bridge: bridge,
+    settings: settings,
+  );
 
   /// Replaced when the language or the OS digit setting changes.
   ShelfFormat format = ShelfFormat(arabicUnits: true, arabicDigits: true);

@@ -48,6 +48,9 @@ abstract class WebEngine {
 
   /// Cookies, cache and site storage.
   Future<void> wipe();
+
+  /// The tab was closed.
+  Future<void> dispose();
 }
 
 // ---- Android --------------------------------------------------------------
@@ -134,6 +137,13 @@ class AndroidWebEngine implements WebEngine {
       await WebViewCookieManager().clearCookies();
       await c.clearCache();
       await c.clearLocalStorage();
+    } catch (_) {}
+  }
+
+  @override
+  Future<void> dispose() async {
+    try {
+      await c.loadRequest(Uri.parse('about:blank'));
     } catch (_) {}
   }
 }
@@ -265,6 +275,16 @@ window.ShelfSniff = window.ShelfSniff || { postMessage: function(s){ try { windo
       await c.executeScript(
         'try { localStorage.clear(); sessionStorage.clear(); } catch(e) {}',
       );
+    } catch (_) {}
+  }
+
+  @override
+  Future<void> dispose() async {
+    for (final sub in _subs) {
+      await sub.cancel();
+    }
+    try {
+      if (await _ready) await c.dispose();
     } catch (_) {}
   }
 }

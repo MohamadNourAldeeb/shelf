@@ -815,7 +815,7 @@ class SEn extends S {
 
   @override
   String get siteEngineBody =>
-      'Lets Shelf download from YouTube, Facebook, Instagram, TikTok and more. Update it if a site stops working.';
+      'Lets Shelf download from YouTube, Facebook, Instagram, TikTok and more. It updates itself every day.';
 
   @override
   String get siteEngineUpdate => 'Update';
@@ -1318,4 +1318,373 @@ class SEn extends S {
   @override
   String get saveFolderNote =>
       'Applies to new downloads. Files you already have stay where they are.';
+
+  @override
+  String get browserSiteVideo => 'This page\'s video is ready to download';
+
+  @override
+  String browserTabs(Object n) {
+    return 'Tabs ($n)';
+  }
+
+  @override
+  String get browserNewTab => 'New tab';
+
+  @override
+  String get browserCloseTab => 'Close tab';
+
+  @override
+  String get browserStartPage => 'Start page';
+
+  @override
+  String get browserGoHome => 'Back to start page';
+
+  @override
+  String get siteEngineInstalling => 'Getting it for you…';
+
+  @override
+  String siteEngineLastCheck(Object when) {
+    return 'Last automatic update: $when';
+  }
+
+  @override
+  String get siteRetry => 'Try again';
+
+  @override
+  String get tourSkip => 'Skip';
+
+  @override
+  String get tourBack => 'Back';
+
+  @override
+  String get tourNext => 'Next';
+
+  @override
+  String get tourDone => 'Let\'s go';
+
+  @override
+  String get tourHomeHiTitle => 'Welcome to Shelf';
+
+  @override
+  String get tourHomeHiBody =>
+      'Keep videos, songs, pictures and files here, and have them even with no internet. A quick look around.';
+
+  @override
+  String get tourHomeAddTitle => 'Paste a link here';
+
+  @override
+  String get tourHomeAddBody =>
+      'Paste any link from YouTube, Instagram, TikTok and more, then tap Download. Pick a quality, or sound only.';
+
+  @override
+  String get tourHomeShareTitle => 'Or share it to Shelf';
+
+  @override
+  String get tourHomeShareBody =>
+      'In any app, tap Share and pick Shelf. The download starts and you stay where you are.';
+
+  @override
+  String get tourHomeKeysTitle => 'From anywhere';
+
+  @override
+  String get tourHomeKeysBody =>
+      'Ctrl+N opens \"Download a link\" right away, and Shelf picks up a link you copied.';
+
+  @override
+  String get tourHomeBrowserTitle => 'Browse and download';
+
+  @override
+  String get tourHomeBrowserBody =>
+      'Open any site inside Shelf. When a video plays, a download bar shows up at the bottom.';
+
+  @override
+  String get tourHomeLibraryTitle => 'Your library';
+
+  @override
+  String get tourHomeLibraryBody =>
+      'Everything you downloaded, sorted into video, audio and files, and it keeps playing with the screen off.';
+
+  @override
+  String get tourHomeSettingsTitle => 'Make it yours';
+
+  @override
+  String get tourHomeSettingsBody =>
+      'Choose where files go, the look, the language and the app lock in Settings.';
+
+  @override
+  String get tourLibFilterTitle => 'Filter in a tap';
+
+  @override
+  String get tourLibFilterBody =>
+      'Pick video, audio or files to see only those.';
+
+  @override
+  String get tourLibSearchTitle => 'Search';
+
+  @override
+  String get tourLibSearchBody => 'Type any word from the name.';
+
+  @override
+  String get tourLibSortTitle => 'Sort';
+
+  @override
+  String get tourLibSortBody => 'By date added, name or size.';
+
+  @override
+  String get tourLibTouchTitle => 'Tap and hold';
+
+  @override
+  String get tourLibTouchBody =>
+      'Tap to play. The options button next to it converts a video to audio, renames, shares or deletes. Hold to select several.';
+
+  @override
+  String get tourWebAddressTitle => 'Type or search';
+
+  @override
+  String get tourWebAddressBody => 'Enter a link, or any words to search for.';
+
+  @override
+  String get tourWebQuickTitle => 'Your sites, one tap away';
+
+  @override
+  String get tourWebQuickBody =>
+      'YouTube, Facebook, Instagram and more are ready here.';
+
+  @override
+  String get tourWebCatchTitle => 'The download bar';
+
+  @override
+  String get tourWebCatchBody =>
+      'When a video plays, or you open a YouTube video, a green bar shows at the bottom. Tap it and pick a quality.';
+
+  @override
+  String get tourWebHoldTitle => 'Pictures and files';
+
+  @override
+  String get tourWebHoldBody =>
+      'Press and hold a picture or a file link (rar, pdf...) to download it.';
+
+  @override
+  String get tourWebHoldBodyDesk =>
+      'Right-click a picture or a file link (rar, pdf...) to download it.';
+
+  @override
+  String get tourWebTabsTitle => 'Tabs and back';
+
+  @override
+  String get tourWebTabsBody =>
+      'Open more pages from the tabs button at the top. Back on the first page brings you here.';
+
+  @override
+  String get tourWebPrivateTitle => 'Always private';
+
+  @override
+  String get tourWebPrivateBody =>
+      'No history, and everything is wiped when you close the app or tap \"Clear now\".';
+
+  @override
+  String get tourPlayerBgTitle => 'Keeps playing';
+
+  @override
+  String get tourPlayerBgBody =>
+      'Lock the screen or switch apps; control it from the notification and the lock screen.';
+
+  @override
+  String get tourPlayerChipsTitle => 'Speed, repeat and sleep';
+
+  @override
+  String get tourPlayerChipsBody =>
+      'Below the buttons: change speed, repeat the song, shuffle, or set it to stop on its own.';
+
+  @override
+  String get tourPlayerMiniTitle => 'Shrink it';
+
+  @override
+  String get tourPlayerMiniBody =>
+      'Swipe down to keep a small player at the bottom while you use the app.';
+
+  @override
+  String get tourVideoSeekTitle => 'Skip and rewind';
+
+  @override
+  String get tourVideoSeekBody =>
+      'Double-tap the right side to skip 10 seconds, the left side to go back. One tap shows the controls.';
+
+  @override
+  String get tourVideoSwipeTitle => 'Brightness and volume';
+
+  @override
+  String get tourVideoSwipeBody =>
+      'Swipe up or down: left side for brightness, right side for volume.';
+
+  @override
+  String get tourVideoAudioTitle => 'Keep listening';
+
+  @override
+  String get tourVideoAudioBody =>
+      'The headphones button carries on as sound only from the same spot, even with the screen off.';
+
+  @override
+  String get tourVideoLockTitle => 'Lock the screen';
+
+  @override
+  String get tourVideoLockBody =>
+      'The lock button stops stray touches; press and hold it to unlock.';
+
+  @override
+  String get tourReset => 'Show the tips again';
+
+  @override
+  String get tourResetBody =>
+      'Each screen explains itself again the next time it opens.';
+
+  @override
+  String get tourResetDone => 'Every screen will show its tips again';
+
+  @override
+  String get navListen => 'Listen';
+
+  @override
+  String get listenSub =>
+      'From YouTube without downloading, even with the screen off';
+
+  @override
+  String get listenSubShort => 'From YouTube without downloading';
+
+  @override
+  String get listenHint => 'Search for a song or paste a link';
+
+  @override
+  String get listenClear => 'Clear';
+
+  @override
+  String get listenRecent => 'Listened lately';
+
+  @override
+  String get listenClearRecent => 'Clear';
+
+  @override
+  String get listenBgTitle => 'Keeps playing';
+
+  @override
+  String get listenBgBody =>
+      'Turn the screen off or open another app; control it from the notification and lock screen';
+
+  @override
+  String get listenSaveTitle => 'Like it? Keep it';
+
+  @override
+  String get listenSaveBody =>
+      'One tap saves it to your library to play offline';
+
+  @override
+  String get listenSongs => 'Songs';
+
+  @override
+  String get listenPodcasts => 'Podcasts';
+
+  @override
+  String get listenLong => 'Long, 20+ min';
+
+  @override
+  String get listenPreparing => 'Getting the sound ready…';
+
+  @override
+  String get listenPlaying => 'Playing';
+
+  @override
+  String get listenPaused => 'Paused';
+
+  @override
+  String get listenSave => 'Save to library';
+
+  @override
+  String get listenSaving => 'Getting it ready to download…';
+
+  @override
+  String get listenSaved =>
+      'Added to downloads; it shows in your library when done';
+
+  @override
+  String get listenSaveFailed => 'Couldn\'t save it now. Try again later.';
+
+  @override
+  String listenTo(Object title) {
+    return 'Listen to $title';
+  }
+
+  @override
+  String get listenNoResults => 'Nothing found';
+
+  @override
+  String get listenNoResultsBody => 'Try other words or clear the filters.';
+
+  @override
+  String get listenSearchFailed => 'Couldn\'t search right now';
+
+  @override
+  String get listenOffline => 'No internet';
+
+  @override
+  String get listenOfflineBody =>
+      'Streaming needs internet. What you saved in the library still plays.';
+
+  @override
+  String get openLibrary => 'Open library';
+
+  @override
+  String get listenStreamFailed =>
+      'Couldn\'t play this one. Try again, or save it to the library.';
+
+  @override
+  String get listenPaneEmpty => 'Pick something to listen to and it shows here';
+
+  @override
+  String get fromListen => 'Listen · streaming from YouTube';
+
+  @override
+  String get streamFromYoutube => 'Streaming from YouTube';
+
+  @override
+  String get tourListenSearchTitle => 'Search or paste';
+
+  @override
+  String get tourListenSearchBody =>
+      'Type a song or podcast, or paste a YouTube link, and it plays without downloading.';
+
+  @override
+  String get tourListenBgTitle => 'Even with the screen off';
+
+  @override
+  String get tourListenBgBody =>
+      'The sound keeps going in the background; control it from the notification and lock screen.';
+
+  @override
+  String get tourListenSaveTitle => 'Keep what you like';
+
+  @override
+  String get tourListenSaveBody =>
+      'The download button next to each result, or in the player, saves it to your library for offline.';
+
+  @override
+  String get listenModeLabel => 'What to play';
+
+  @override
+  String get listenModeAudio => 'Audio';
+
+  @override
+  String get listenModeVideo => 'Video';
+
+  @override
+  String get listenSaveVideo => 'Save to library · MP4';
+
+  @override
+  String get listenSaveAudio => 'Save to library · MP3';
+
+  @override
+  String get listenVideoPreparing => 'Getting the video ready…';
+
+  @override
+  String get listenVideoFailed =>
+      'Couldn\'t get the video now. The sound keeps playing.';
 }

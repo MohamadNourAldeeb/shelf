@@ -1549,7 +1549,7 @@ abstract class S {
   /// No description provided for @siteEngineBody.
   ///
   /// In en, this message translates to:
-  /// **'Lets Shelf download from YouTube, Facebook, Instagram, TikTok and more. Update it if a site stops working.'**
+  /// **'Lets Shelf download from YouTube, Facebook, Instagram, TikTok and more. It updates itself every day.'**
   String get siteEngineBody;
 
   /// No description provided for @siteEngineUpdate.
@@ -2439,6 +2439,666 @@ abstract class S {
   /// In en, this message translates to:
   /// **'Applies to new downloads. Files you already have stay where they are.'**
   String get saveFolderNote;
+
+  /// No description provided for @browserSiteVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'This page\'s video is ready to download'**
+  String get browserSiteVideo;
+
+  /// No description provided for @browserTabs.
+  ///
+  /// In en, this message translates to:
+  /// **'Tabs ({n})'**
+  String browserTabs(Object n);
+
+  /// No description provided for @browserNewTab.
+  ///
+  /// In en, this message translates to:
+  /// **'New tab'**
+  String get browserNewTab;
+
+  /// No description provided for @browserCloseTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Close tab'**
+  String get browserCloseTab;
+
+  /// No description provided for @browserStartPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Start page'**
+  String get browserStartPage;
+
+  /// No description provided for @browserGoHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to start page'**
+  String get browserGoHome;
+
+  /// No description provided for @siteEngineInstalling.
+  ///
+  /// In en, this message translates to:
+  /// **'Getting it for you…'**
+  String get siteEngineInstalling;
+
+  /// No description provided for @siteEngineLastCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Last automatic update: {when}'**
+  String siteEngineLastCheck(Object when);
+
+  /// No description provided for @siteRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get siteRetry;
+
+  /// No description provided for @tourSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get tourSkip;
+
+  /// No description provided for @tourBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get tourBack;
+
+  /// No description provided for @tourNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get tourNext;
+
+  /// No description provided for @tourDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Let\'s go'**
+  String get tourDone;
+
+  /// No description provided for @tourHomeHiTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome to Shelf'**
+  String get tourHomeHiTitle;
+
+  /// No description provided for @tourHomeHiBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep videos, songs, pictures and files here, and have them even with no internet. A quick look around.'**
+  String get tourHomeHiBody;
+
+  /// No description provided for @tourHomeAddTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste a link here'**
+  String get tourHomeAddTitle;
+
+  /// No description provided for @tourHomeAddBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste any link from YouTube, Instagram, TikTok and more, then tap Download. Pick a quality, or sound only.'**
+  String get tourHomeAddBody;
+
+  /// No description provided for @tourHomeShareTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Or share it to Shelf'**
+  String get tourHomeShareTitle;
+
+  /// No description provided for @tourHomeShareBody.
+  ///
+  /// In en, this message translates to:
+  /// **'In any app, tap Share and pick Shelf. The download starts and you stay where you are.'**
+  String get tourHomeShareBody;
+
+  /// No description provided for @tourHomeKeysTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'From anywhere'**
+  String get tourHomeKeysTitle;
+
+  /// No description provided for @tourHomeKeysBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Ctrl+N opens \"Download a link\" right away, and Shelf picks up a link you copied.'**
+  String get tourHomeKeysBody;
+
+  /// No description provided for @tourHomeBrowserTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse and download'**
+  String get tourHomeBrowserTitle;
+
+  /// No description provided for @tourHomeBrowserBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Open any site inside Shelf. When a video plays, a download bar shows up at the bottom.'**
+  String get tourHomeBrowserBody;
+
+  /// No description provided for @tourHomeLibraryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your library'**
+  String get tourHomeLibraryTitle;
+
+  /// No description provided for @tourHomeLibraryBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything you downloaded, sorted into video, audio and files, and it keeps playing with the screen off.'**
+  String get tourHomeLibraryBody;
+
+  /// No description provided for @tourHomeSettingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Make it yours'**
+  String get tourHomeSettingsTitle;
+
+  /// No description provided for @tourHomeSettingsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose where files go, the look, the language and the app lock in Settings.'**
+  String get tourHomeSettingsBody;
+
+  /// No description provided for @tourLibFilterTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter in a tap'**
+  String get tourLibFilterTitle;
+
+  /// No description provided for @tourLibFilterBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick video, audio or files to see only those.'**
+  String get tourLibFilterBody;
+
+  /// No description provided for @tourLibSearchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get tourLibSearchTitle;
+
+  /// No description provided for @tourLibSearchBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Type any word from the name.'**
+  String get tourLibSearchBody;
+
+  /// No description provided for @tourLibSortTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort'**
+  String get tourLibSortTitle;
+
+  /// No description provided for @tourLibSortBody.
+  ///
+  /// In en, this message translates to:
+  /// **'By date added, name or size.'**
+  String get tourLibSortBody;
+
+  /// No description provided for @tourLibTouchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap and hold'**
+  String get tourLibTouchTitle;
+
+  /// No description provided for @tourLibTouchBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to play. The options button next to it converts a video to audio, renames, shares or deletes. Hold to select several.'**
+  String get tourLibTouchBody;
+
+  /// No description provided for @tourWebAddressTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Type or search'**
+  String get tourWebAddressTitle;
+
+  /// No description provided for @tourWebAddressBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a link, or any words to search for.'**
+  String get tourWebAddressBody;
+
+  /// No description provided for @tourWebQuickTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your sites, one tap away'**
+  String get tourWebQuickTitle;
+
+  /// No description provided for @tourWebQuickBody.
+  ///
+  /// In en, this message translates to:
+  /// **'YouTube, Facebook, Instagram and more are ready here.'**
+  String get tourWebQuickBody;
+
+  /// No description provided for @tourWebCatchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The download bar'**
+  String get tourWebCatchTitle;
+
+  /// No description provided for @tourWebCatchBody.
+  ///
+  /// In en, this message translates to:
+  /// **'When a video plays, or you open a YouTube video, a green bar shows at the bottom. Tap it and pick a quality.'**
+  String get tourWebCatchBody;
+
+  /// No description provided for @tourWebHoldTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pictures and files'**
+  String get tourWebHoldTitle;
+
+  /// No description provided for @tourWebHoldBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Press and hold a picture or a file link (rar, pdf...) to download it.'**
+  String get tourWebHoldBody;
+
+  /// No description provided for @tourWebHoldBodyDesk.
+  ///
+  /// In en, this message translates to:
+  /// **'Right-click a picture or a file link (rar, pdf...) to download it.'**
+  String get tourWebHoldBodyDesk;
+
+  /// No description provided for @tourWebTabsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tabs and back'**
+  String get tourWebTabsTitle;
+
+  /// No description provided for @tourWebTabsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Open more pages from the tabs button at the top. Back on the first page brings you here.'**
+  String get tourWebTabsBody;
+
+  /// No description provided for @tourWebPrivateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Always private'**
+  String get tourWebPrivateTitle;
+
+  /// No description provided for @tourWebPrivateBody.
+  ///
+  /// In en, this message translates to:
+  /// **'No history, and everything is wiped when you close the app or tap \"Clear now\".'**
+  String get tourWebPrivateBody;
+
+  /// No description provided for @tourPlayerBgTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeps playing'**
+  String get tourPlayerBgTitle;
+
+  /// No description provided for @tourPlayerBgBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock the screen or switch apps; control it from the notification and the lock screen.'**
+  String get tourPlayerBgBody;
+
+  /// No description provided for @tourPlayerChipsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Speed, repeat and sleep'**
+  String get tourPlayerChipsTitle;
+
+  /// No description provided for @tourPlayerChipsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Below the buttons: change speed, repeat the song, shuffle, or set it to stop on its own.'**
+  String get tourPlayerChipsBody;
+
+  /// No description provided for @tourPlayerMiniTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Shrink it'**
+  String get tourPlayerMiniTitle;
+
+  /// No description provided for @tourPlayerMiniBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe down to keep a small player at the bottom while you use the app.'**
+  String get tourPlayerMiniBody;
+
+  /// No description provided for @tourVideoSeekTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip and rewind'**
+  String get tourVideoSeekTitle;
+
+  /// No description provided for @tourVideoSeekBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Double-tap the right side to skip 10 seconds, the left side to go back. One tap shows the controls.'**
+  String get tourVideoSeekBody;
+
+  /// No description provided for @tourVideoSwipeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Brightness and volume'**
+  String get tourVideoSwipeTitle;
+
+  /// No description provided for @tourVideoSwipeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe up or down: left side for brightness, right side for volume.'**
+  String get tourVideoSwipeBody;
+
+  /// No description provided for @tourVideoAudioTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep listening'**
+  String get tourVideoAudioTitle;
+
+  /// No description provided for @tourVideoAudioBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The headphones button carries on as sound only from the same spot, even with the screen off.'**
+  String get tourVideoAudioBody;
+
+  /// No description provided for @tourVideoLockTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock the screen'**
+  String get tourVideoLockTitle;
+
+  /// No description provided for @tourVideoLockBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The lock button stops stray touches; press and hold it to unlock.'**
+  String get tourVideoLockBody;
+
+  /// No description provided for @tourReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the tips again'**
+  String get tourReset;
+
+  /// No description provided for @tourResetBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Each screen explains itself again the next time it opens.'**
+  String get tourResetBody;
+
+  /// No description provided for @tourResetDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Every screen will show its tips again'**
+  String get tourResetDone;
+
+  /// No description provided for @navListen.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen'**
+  String get navListen;
+
+  /// No description provided for @listenSub.
+  ///
+  /// In en, this message translates to:
+  /// **'From YouTube without downloading, even with the screen off'**
+  String get listenSub;
+
+  /// No description provided for @listenSubShort.
+  ///
+  /// In en, this message translates to:
+  /// **'From YouTube without downloading'**
+  String get listenSubShort;
+
+  /// No description provided for @listenHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search for a song or paste a link'**
+  String get listenHint;
+
+  /// No description provided for @listenClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get listenClear;
+
+  /// No description provided for @listenRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Listened lately'**
+  String get listenRecent;
+
+  /// No description provided for @listenClearRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get listenClearRecent;
+
+  /// No description provided for @listenBgTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeps playing'**
+  String get listenBgTitle;
+
+  /// No description provided for @listenBgBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn the screen off or open another app; control it from the notification and lock screen'**
+  String get listenBgBody;
+
+  /// No description provided for @listenSaveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Like it? Keep it'**
+  String get listenSaveTitle;
+
+  /// No description provided for @listenSaveBody.
+  ///
+  /// In en, this message translates to:
+  /// **'One tap saves it to your library to play offline'**
+  String get listenSaveBody;
+
+  /// No description provided for @listenSongs.
+  ///
+  /// In en, this message translates to:
+  /// **'Songs'**
+  String get listenSongs;
+
+  /// No description provided for @listenPodcasts.
+  ///
+  /// In en, this message translates to:
+  /// **'Podcasts'**
+  String get listenPodcasts;
+
+  /// No description provided for @listenLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Long, 20+ min'**
+  String get listenLong;
+
+  /// No description provided for @listenPreparing.
+  ///
+  /// In en, this message translates to:
+  /// **'Getting the sound ready…'**
+  String get listenPreparing;
+
+  /// No description provided for @listenPlaying.
+  ///
+  /// In en, this message translates to:
+  /// **'Playing'**
+  String get listenPlaying;
+
+  /// No description provided for @listenPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get listenPaused;
+
+  /// No description provided for @listenSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to library'**
+  String get listenSave;
+
+  /// No description provided for @listenSaving.
+  ///
+  /// In en, this message translates to:
+  /// **'Getting it ready to download…'**
+  String get listenSaving;
+
+  /// No description provided for @listenSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to downloads; it shows in your library when done'**
+  String get listenSaved;
+
+  /// No description provided for @listenSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save it now. Try again later.'**
+  String get listenSaveFailed;
+
+  /// No description provided for @listenTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen to {title}'**
+  String listenTo(Object title);
+
+  /// No description provided for @listenNoResults.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing found'**
+  String get listenNoResults;
+
+  /// No description provided for @listenNoResultsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Try other words or clear the filters.'**
+  String get listenNoResultsBody;
+
+  /// No description provided for @listenSearchFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t search right now'**
+  String get listenSearchFailed;
+
+  /// No description provided for @listenOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'No internet'**
+  String get listenOffline;
+
+  /// No description provided for @listenOfflineBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Streaming needs internet. What you saved in the library still plays.'**
+  String get listenOfflineBody;
+
+  /// No description provided for @openLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Open library'**
+  String get openLibrary;
+
+  /// No description provided for @listenStreamFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t play this one. Try again, or save it to the library.'**
+  String get listenStreamFailed;
+
+  /// No description provided for @listenPaneEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick something to listen to and it shows here'**
+  String get listenPaneEmpty;
+
+  /// No description provided for @fromListen.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen · streaming from YouTube'**
+  String get fromListen;
+
+  /// No description provided for @streamFromYoutube.
+  ///
+  /// In en, this message translates to:
+  /// **'Streaming from YouTube'**
+  String get streamFromYoutube;
+
+  /// No description provided for @tourListenSearchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Search or paste'**
+  String get tourListenSearchTitle;
+
+  /// No description provided for @tourListenSearchBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Type a song or podcast, or paste a YouTube link, and it plays without downloading.'**
+  String get tourListenSearchBody;
+
+  /// No description provided for @tourListenBgTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Even with the screen off'**
+  String get tourListenBgTitle;
+
+  /// No description provided for @tourListenBgBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The sound keeps going in the background; control it from the notification and lock screen.'**
+  String get tourListenBgBody;
+
+  /// No description provided for @tourListenSaveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep what you like'**
+  String get tourListenSaveTitle;
+
+  /// No description provided for @tourListenSaveBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The download button next to each result, or in the player, saves it to your library for offline.'**
+  String get tourListenSaveBody;
+
+  /// No description provided for @listenModeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'What to play'**
+  String get listenModeLabel;
+
+  /// No description provided for @listenModeAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio'**
+  String get listenModeAudio;
+
+  /// No description provided for @listenModeVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Video'**
+  String get listenModeVideo;
+
+  /// No description provided for @listenSaveVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to library · MP4'**
+  String get listenSaveVideo;
+
+  /// No description provided for @listenSaveAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to library · MP3'**
+  String get listenSaveAudio;
+
+  /// No description provided for @listenVideoPreparing.
+  ///
+  /// In en, this message translates to:
+  /// **'Getting the video ready…'**
+  String get listenVideoPreparing;
+
+  /// No description provided for @listenVideoFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t get the video now. The sound keeps playing.'**
+  String get listenVideoFailed;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

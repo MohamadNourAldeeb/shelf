@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -13,13 +14,18 @@ import 'package:shelf/data/settings.dart';
 import 'package:shelf/engine/download_engine.dart';
 import 'package:shelf/player/player_controller.dart';
 import 'package:shelf/ui/home/home_screen.dart';
+import 'package:shelf/ui/player/player_screen.dart';
 import 'package:shelf/ui/settings/settings_screen.dart';
 
 import 'helpers.dart';
 
+import 'package:shelf/ui/widgets/tour.dart';
+import 'package:shelf/ui/listen/listen_screen.dart';
+
 /// Renders every main screen in Arabic and English, phone and desktop
 /// widths, light and dark, and fails on any layout or build error.
 void main() {
+  Tour.enabled = false;
   late Directory tmp;
   late Services services;
 
@@ -154,16 +160,17 @@ void main() {
             );
 
             // Settings
-            if (name == 'phone') {
-              await tester.tap(find.byIcon(Icons.tune_rounded).last);
-              await tester.pump();
-            } else {
-              await tester.tap(
-                find
-                    .text(lang == AppLanguage.ar ? 'الإعدادات' : 'Settings')
-                    .first,
-              );
-            }
+            // Settings sits in the bottom bar and the sidebar alike now.
+            await tester.tap(
+              name == 'desktop'
+                  ? find
+                        .text(lang == AppLanguage.ar ? 'الإعدادات' : 'Settings')
+                        .first
+                  : find
+                        .text(lang == AppLanguage.ar ? 'الإعدادات' : 'Settings')
+                        .last,
+            );
+            await tester.pump();
             await tester.pump(const Duration(milliseconds: 600));
             expect(tester.takeException(), isNull);
             expect(find.byType(SettingsScreen), findsWidgets);
@@ -173,6 +180,14 @@ void main() {
               ),
               findsWidgets,
             );
+
+            // Listen (YouTube without downloading)
+            await tester.tap(
+              find.text(lang == AppLanguage.ar ? 'استمع' : 'Listen').first,
+            );
+            await tester.pump(const Duration(milliseconds: 600));
+            expect(tester.takeException(), isNull);
+            expect(find.byType(ListenScreen), findsOneWidget);
             tester.view.reset();
           },
         );
@@ -208,13 +223,33 @@ void main() {
       find.byType(ShelfApp),
       matchesGoldenFile('shots/home.png'),
     );
+    // The first-run tour, two steps in.
+    Tour.enabled = true;
+    await tester.tap(find.text('المكتبة').first);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(seconds: 1));
+    await expectLater(
+      find.byType(ShelfApp),
+      matchesGoldenFile('shots/tour_library.png'),
+    );
+    await tester.tapAt(const Offset(200, 600));
+    await tester.pump(const Duration(seconds: 1));
+    await expectLater(
+      find.byType(ShelfApp),
+      matchesGoldenFile('shots/tour_library2.png'),
+    );
+    await tester.tap(find.text('تخطّي').last);
+    await tester.pump(const Duration(seconds: 1));
+    Tour.enabled = false;
+    await tester.tap(find.text('الرئيسية').first);
+    await tester.pump(const Duration(seconds: 2));
     await tester.tap(find.text('المكتبة').first);
     await tester.pump(const Duration(seconds: 2));
     await expectLater(
       find.byType(ShelfApp),
       matchesGoldenFile('shots/library.png'),
     );
-    await tester.tap(find.byIcon(Icons.tune_rounded).last);
+    await tester.tap(find.text('الإعدادات').last);
     for (var i = 0; i < 20; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
@@ -228,6 +263,55 @@ void main() {
     );
     tester.view.reset();
   });
+
+  for (final (name, size) in [
+    ('small phone', const Size(360, 640)),
+    ('phone', const Size(400, 860)),
+    ('desktop', const Size(1280, 800)),
+  ]) {
+    testWidgets('streamed player with the sound | video switch · $name', (
+      tester,
+    ) async {
+      await boot(tester, lang: AppLanguage.ar, size: size);
+      services.player.debugShow(
+        Item(
+          url: 'https://www.youtube.com/watch?v=abcdefghijk',
+          normalizedUrl: 'https://www.youtube.com/watch?v=abcdefghijk',
+          title: 'فيروز - يا أنا يا أنا',
+          extension: 'm4a',
+          kind: MediaKind.audio,
+          state: DownloadState.completed,
+          createdAt: DateTime.now(),
+          queueOrder: 0,
+          stream: true,
+          artist: 'Fairuz Official',
+        ),
+      );
+      if (name == 'desktop') {
+        await tester.tap(find.text('استمع').first);
+      } else {
+        unawaited(
+          Navigator.of(tester.element(find.byType(HomeScreen)))
+              .push(MaterialPageRoute(builder: (_) => const PlayerScreen())),
+        );
+      }
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 800));
+      expect(tester.takeException(), isNull);
+      expect(find.byType(ListenModeSwitch), findsOneWidget);
+      expect(find.text('فيديو'), findsWidgets);
+      expect(find.text('احفظها بالمكتبة · MP3'), findsWidgets);
+      if (Platform.environment['SHELF_SHOTS'] != null) {
+        await expectLater(
+          find.byType(ShelfApp),
+          matchesGoldenFile(
+            'shots/listen_player_${name.replaceAll(' ', '_')}.png',
+          ),
+        );
+      }
+      tester.view.reset();
+    });
+  }
 
   testWidgets('empty state and invalid link error', (tester) async {
     await boot(

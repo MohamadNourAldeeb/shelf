@@ -243,7 +243,8 @@ class DesktopBridge implements PlatformBridge {
   }
 
   @override
-  String playableUri(String mediaRef) => Uri.file(mediaRef).toString();
+  String playableUri(String mediaRef) =>
+      mediaRef.startsWith('http') ? mediaRef : Uri.file(mediaRef).toString();
 
   // Desktop has no reliable change notification without native code; we
   // report online and let failed connections fall back to retries.
@@ -380,6 +381,8 @@ class DesktopBridge implements PlatformBridge {
   Future<bool> siteCanMerge() async => await _siteEngine.ffmpeg() != null;
   @override
   Future<String> siteInfo(String url) => _siteEngine.info(url);
+  @override
+  Future<String> siteSearch(String query) => _siteEngine.search(query);
   @override
   Future<String> siteDownload({
     required int id,
