@@ -147,7 +147,36 @@ object FastEngine {
             put("extractor", "youtube")
             put("extractor_key", "Youtube")
             put("formats", formats)
+            // «استمع» suggestions and autoplay (0.4.2): YouTube's own
+            // related videos, in the search answer's shape.
+            val related = JSONArray()
+            try {
+                for (item in info.relatedItems) {
+                    val e = entryOf(item) ?: continue
+                    if (e.optString("id") == info.id) continue
+                    related.put(e)
+                    if (related.length() >= 20) break
+                }
+            } catch (_: Throwable) {}
+            put("shelf_related", related)
         }.toString()
+    }
+
+    /** One search/related row: {id,title,channel,duration,url}, or null. */
+    private fun entryOf(item: Any?): JSONObject? {
+        if (item !is org.schabi.newpipe.extractor.stream.StreamInfoItem) return null
+        val url = item.url ?: return null
+        val id = Regex("[?&]v=([\\w-]{11})").find(url)?.groupValues?.get(1)
+            ?: Regex("youtu\\.be/([\\w-]{11})").find(url)?.groupValues?.get(1)
+            ?: Regex("/shorts/([\\w-]{11})").find(url)?.groupValues?.get(1)
+            ?: return null
+        return JSONObject().apply {
+            put("id", id)
+            put("title", item.name ?: "")
+            put("channel", item.uploaderName ?: "")
+            put("duration", item.duration)
+            put("url", "https://www.youtube.com/watch?v=$id")
+        }
     }
 
     /**
@@ -161,23 +190,59 @@ object FastEngine {
         val info = org.schabi.newpipe.extractor.search.SearchInfo.getInfo(service, handler)
         val out = JSONArray()
         for (item in info.relatedItems) {
-            if (item !is org.schabi.newpipe.extractor.stream.StreamInfoItem) continue
-            val url = item.url ?: continue
-            val id = Regex("[?&]v=([\\w-]{11})").find(url)?.groupValues?.get(1)
-                ?: Regex("youtu\\.be/([\\w-]{11})").find(url)?.groupValues?.get(1)
-                ?: Regex("/shorts/([\\w-]{11})").find(url)?.groupValues?.get(1)
-                ?: continue
-            out.put(JSONObject().apply {
-                put("id", id)
-                put("title", item.name ?: "")
-                put("channel", item.uploaderName ?: "")
-                put("duration", item.duration)
-                put("url", "https://www.youtube.com/watch?v=$id")
-            })
+            out.put(entryOf(item) ?: continue)
             if (out.length() >= 20) break
         }
         if (out.length() == 0) throw IOException("NewPipe: no results")
-        return JSONObject().apply { put("shelf_search", out) }.toString()
+        return JSONObject().apply {
+            put("shelf_search", out)
+            pageToJson(info.nextPage)?.let { put("shelf_next", it) }
+        }.toString()
+    }
+
+    /** The next 20 or so for the Listen tab's endless list (0.4.5). */
+    fun searchMore(query: String, next: String): String {
+        ensureInit()
+        val service = org.schabi.newpipe.extractor.ServiceList.YouTube
+        val handler = service.searchQHFactory.fromQuery(query, listOf("videos"), "")
+        val page = pageFromJson(next) ?: throw IOException("NewPipe: bad page")
+        val more = org.schabi.newpipe.extractor.search.SearchInfo.getMoreItems(service, handler, page)
+        val out = JSONArray()
+        for (item in more.items) out.put(entryOf(item) ?: continue)
+        return JSONObject().apply {
+            put("shelf_search", out)
+            pageToJson(more.nextPage)?.let { put("shelf_next", it) }
+        }.toString()
+    }
+
+    private fun pageToJson(page: org.schabi.newpipe.extractor.Page?): String? {
+        if (page == null) return null
+        if (page.url == null && page.id == null && page.body == null) return null
+        return JSONObject().apply {
+            page.url?.let { put("url", it) }
+            page.id?.let { put("id", it) }
+            page.ids?.let { put("ids", JSONArray(it)) }
+            page.cookies?.let { put("cookies", JSONObject(it as Map<*, *>)) }
+            page.body?.let { put("body", android.util.Base64.encodeToString(it, android.util.Base64.NO_WRAP)) }
+        }.toString()
+    }
+
+    private fun pageFromJson(text: String): org.schabi.newpipe.extractor.Page? = try {
+        val j = JSONObject(text)
+        val ids = j.optJSONArray("ids")?.let { a -> List(a.length()) { a.getString(it) } }
+        val cookies = j.optJSONObject("cookies")?.let { o ->
+            o.keys().asSequence().associateWith { o.getString(it) }
+        }
+        val body = if (j.has("body")) android.util.Base64.decode(j.getString("body"), android.util.Base64.NO_WRAP) else null
+        org.schabi.newpipe.extractor.Page(
+            if (j.has("url")) j.getString("url") else null,
+            if (j.has("id")) j.getString("id") else null,
+            ids,
+            cookies,
+            body,
+        )
+    } catch (_: Throwable) {
+        null
     }
 
     fun isFast(json: String) = json.contains("\"$MARK\"")

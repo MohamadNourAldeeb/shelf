@@ -56,9 +56,12 @@ object SiteEngine {
         when (call.method) {
             "siteInfo" -> run(result) {
                 val url = call.argument<String>("url")!!
+                // full: skip NewPipe (the «استمع» video switch when NewPipe
+                // had no picture-and-sound stream).
+                val full = call.argument<Boolean>("full") ?: false
                 // YouTube: NewPipe answers in a second or two; anything it
                 // can't read goes to yt-dlp below.
-                if (FastEngine.supports(url)) {
+                if (!full && FastEngine.supports(url)) {
                     try {
                         return@run FastEngine.info(url)
                     } catch (e: Throwable) {
@@ -76,14 +79,18 @@ object SiteEngine {
             }
             "siteSearch" -> run(result) {
                 // The Listen tab (0.4.1): NewPipe answers fast; yt-dlp if it can't.
+                // 0.4.5: "next" (NewPipe's page) or "count" (yt-dlp) for more.
                 val query = call.argument<String>("query")!!
+                val next = call.argument<String>("next")
+                val count = call.argument<Int>("count") ?: 20
                 try {
-                    return@run FastEngine.search(query)
+                    return@run if (next != null) FastEngine.searchMore(query, next)
+                    else FastEngine.search(query)
                 } catch (e: Throwable) {
                     lastFastError = e.toString()
                 }
                 ensureInit(context)
-                val req = YoutubeDLRequest("ytsearch20:$query")
+                val req = YoutubeDLRequest("ytsearch$count:$query")
                     .addOption("-J")
                     .addOption("--flat-playlist")
                     .common(context)
