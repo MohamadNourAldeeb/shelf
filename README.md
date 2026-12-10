@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/images/banner.png" alt="رف Shelf" width="100%">
+<img src="docs/banner.png" alt="رف Shelf" width="100%">
 
 # رف · Shelf
 
@@ -32,7 +32,7 @@ Download any video or audio, and keep it on your shelf.
 رفّ تطبيق تنزيل لأندرويد وويندوز. بتلصق رابط أو بتشاركه من أي تطبيق، بتختار الدقة والصيغة، والملف بيتصفّ على رفّك جوّا جهازك.
 **ما في حساب، ولا سيرفر، ولا إعلانات، ولا تتبّع.**
 
-<img src="docs/images/screens.png" alt="واجهات رف" width="100%">
+<img src="docs/screens.png" alt="واجهات رف" width="100%">
 
 ## المزايا
 
