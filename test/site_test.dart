@@ -188,7 +188,7 @@ class _FlakyBridge extends FakeBridge {
   }
 
   @override
-  Future<String> siteInfo(String url) async {
+  Future<String> siteInfo(String url, {bool full = false}) async {
     if (siteUpdates == 0) {
       throw SiteEngineException(
         'ERROR: [youtube] abc: Requested format is not available',

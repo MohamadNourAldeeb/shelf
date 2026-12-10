@@ -17,6 +17,9 @@ enum ErrorCode {
   /// yt-dlp couldn't get the media from the site (private, removed,
   /// region-locked, or the site changed).
   siteFailed,
+
+  /// YouTube wants a signed-in browser ("confirm you're not a bot").
+  botCheck,
   unknown;
 
   /// Transient failures retry automatically (FR-24).

@@ -214,7 +214,10 @@ Future<AddCheck> checkUrl(
   SiteExtractor? site,
   HttpClientFactory clientFactory = defaultHttpClient,
 }) async {
-  final existing = await repo.findByNormalizedUrl(normalizeUrl(url));
+  final ytId = youtubeId(url);
+  final existing =
+      await repo.findByNormalizedUrl(normalizeUrl(url)) ??
+      (ytId == null ? null : await repo.findByYoutubeId(ytId));
   if (existing != null && existing.state.inQueue) {
     return AddAlreadyQueued(existing);
   }

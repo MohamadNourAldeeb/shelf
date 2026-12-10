@@ -81,6 +81,21 @@ class ItemRepository {
     return rows.isEmpty ? null : Item.fromRow(rows.first);
   }
 
+  /// The newest item of YouTube video [id], whatever its link looked like.
+  Future<Item?> findByYoutubeId(String id) async {
+    final rows = await db.query(
+      'items',
+      where:
+          "state <> 'cancelled' AND (normalized_url LIKE ? OR "
+          'normalized_url LIKE ? OR normalized_url LIKE ? OR '
+          'normalized_url LIKE ?)',
+      whereArgs: ['%v=$id%', '%youtu.be/$id%', '%/shorts/$id%', '%/live/$id%'],
+      orderBy: 'id DESC',
+      limit: 1,
+    );
+    return rows.isEmpty ? null : Item.fromRow(rows.first);
+  }
+
   Future<double> nextQueueOrder() async {
     final r = await db.rawQuery('SELECT MAX(queue_order) AS m FROM items');
     return ((r.first['m'] as num?)?.toDouble() ?? 0) + 1;

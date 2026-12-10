@@ -21,6 +21,7 @@ extension ShelfStrings on S {
     ErrorCode.fileTooLarge => err_fileTooLarge,
     ErrorCode.writeFailed => err_writeFailed,
     ErrorCode.siteFailed => err_siteFailed,
+    ErrorCode.botCheck => err_botCheck,
     ErrorCode.unknown => err_unknown,
   };
 
@@ -36,6 +37,7 @@ extension ShelfStrings on S {
     ErrorCode.fileTooLarge => act_fileTooLarge,
     ErrorCode.writeFailed => act_writeFailed,
     ErrorCode.siteFailed => act_siteFailed,
+    ErrorCode.botCheck => act_botCheck,
     ErrorCode.unknown => act_unknown,
   };
 

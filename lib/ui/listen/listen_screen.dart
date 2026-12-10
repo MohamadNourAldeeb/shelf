@@ -13,7 +13,9 @@ import '../../platform/platform_bridge.dart';
 
 import 'package:just_audio/just_audio.dart' show ProcessingState;
 
+import '../add/add_sheet.dart' show askDuplicate, DuplicateChoice;
 import '../home/home_screen.dart' show showSnack;
+import '../library/item_actions.dart' show openExternally;
 import '../../player/player_controller.dart';
 import '../player/player_screen.dart';
 import '../player/video_screen.dart';
@@ -43,6 +45,12 @@ class _ListenScreenState extends State<ListenScreen> {
   String? problem;
   final filters = <_Filter>{};
   int _ticket = 0;
+
+  // The endless list (0.4.5): what to ask for the next 20.
+  String _query = '';
+  String? _next;
+  bool _more = false;
+  bool _loadingMore = false;
 
   @override
   void initState() {
@@ -96,11 +104,15 @@ class _ListenScreenState extends State<ListenScreen> {
         }
         return;
       }
-      final found = await s.listen.search(q);
+      final page = await s.listen.searchPage(q);
       if (!mounted || ticket != _ticket) return;
       setState(() {
-        results = found;
+        results = page.results;
         searching = false;
+        _query = q;
+        _next = page.next;
+        _more = page.more;
+        _loadingMore = false;
       });
     } catch (e) {
       if (!mounted || ticket != _ticket) return;
@@ -109,6 +121,35 @@ class _ListenScreenState extends State<ListenScreen> {
         problem = e is SiteEngineException
             ? e.message.trim().split('\n').last
             : '$e';
+      });
+    }
+  }
+
+  /// Called as the list nears its end: 20 more, never the same id twice.
+  Future<void> _loadMore() async {
+    final have = results;
+    if (_loadingMore || !_more || have == null || searching) return;
+    final ticket = _ticket;
+    setState(() => _loadingMore = true);
+    try {
+      final page = await context.services.listen.searchMore(
+        _query,
+        have,
+        next: _next,
+      );
+      if (!mounted || ticket != _ticket) return;
+      setState(() {
+        results = [...have, ...page.results];
+        _next = page.next;
+        _more = page.more;
+        _loadingMore = false;
+      });
+    } catch (_) {
+      // Quietly stop; the first page is still there.
+      if (!mounted || ticket != _ticket) return;
+      setState(() {
+        _more = false;
+        _loadingMore = false;
       });
     }
   }
@@ -129,6 +170,8 @@ class _ListenScreenState extends State<ListenScreen> {
       searching = false;
       problem = null;
       offline = false;
+      _more = false;
+      _loadingMore = false;
     });
   }
 
@@ -169,28 +212,35 @@ class _ListenScreenState extends State<ListenScreen> {
     final expanded = context.isExpanded;
     final search = TourAnchor(id: 'listen.search', child: _searchPill(context));
 
+    final title = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          l.navListen,
+          style: context.text.headlineSmall!.copyWith(
+            fontSize: expanded ? 22 : 24,
+            fontWeight: FontWeight.w700,
+            height: 32 / 24,
+          ),
+        ),
+        Text(
+          expanded ? l.listenSubShort : l.listenSub,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: context.text.bodySmall!.copyWith(color: c.textSoft),
+        ),
+      ],
+    );
     final header = Padding(
       padding: EdgeInsets.fromLTRB(20, expanded ? 20 : 14, 20, 12),
       child: Row(
         children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                l.navListen,
-                style: context.text.headlineSmall!.copyWith(
-                  fontSize: expanded ? 22 : 24,
-                  fontWeight: FontWeight.w700,
-                  height: 32 / 24,
-                ),
-              ),
-              Text(
-                expanded ? l.listenSubShort : l.listenSub,
-                style: context.text.bodySmall!.copyWith(color: c.textSoft),
-              ),
-            ],
-          ),
-          if (expanded) ...[const SizedBox(width: 16), Expanded(child: search)],
+          if (expanded) ...[
+            title,
+            const SizedBox(width: 16),
+            Expanded(child: search),
+          ] else
+            Expanded(child: title),
         ],
       ),
     );
@@ -204,7 +254,11 @@ class _ListenScreenState extends State<ListenScreen> {
             parent: AlwaysScrollableScrollPhysics(),
           ),
           slivers: [
-            SliverToBoxAdapter(child: header),
+            // Clear of the status bar on phones (George: the title sat in it).
+            SliverSafeArea(
+              bottom: false,
+              sliver: SliverToBoxAdapter(child: header),
+            ),
             if (!expanded)
               SliverPadding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -333,15 +387,38 @@ class _ListenScreenState extends State<ListenScreen> {
             sliver: SliverList.separated(
               itemCount: list.length,
               separatorBuilder: (_, _) => const SizedBox(height: 8),
-              itemBuilder: (context, i) => StaggerIn(
-                key: ValueKey(list[i].id),
-                group: 'listen',
-                index: i,
-                child: _ResultRow(
-                  result: list[i],
-                  big: context.isExpanded,
-                  onPlay: () => _play(list[i], list),
-                ),
+              itemBuilder: (context, i) {
+                if (i >= list.length - 4 && _more && !_loadingMore) {
+                  WidgetsBinding.instance.addPostFrameCallback(
+                    (_) => _loadMore(),
+                  );
+                }
+                return StaggerIn(
+                  key: ValueKey(list[i].id),
+                  group: 'listen',
+                  index: i,
+                  child: _ResultRow(
+                    result: list[i],
+                    big: context.isExpanded,
+                    onPlay: () => _play(list[i], list),
+                  ),
+                );
+              },
+            ),
+          ),
+        if (list.isNotEmpty && (_loadingMore || _more))
+          SliverToBoxAdapter(
+            key: const ValueKey('listen-more'),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 18),
+              child: Center(
+                child: _loadingMore
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2.4),
+                      )
+                    : const SizedBox(height: 22),
               ),
             ),
           ),
@@ -532,6 +609,17 @@ List<TourStep> _listenTour(S l) => [
 ];
 
 /// "Save it to the library": the sound only, through the usual downloads.
+/// Songs being saved now, as "id|audio" or "id|video": a second tap waits
+/// instead of adding another copy (George, 0.4.1: five copies), and the
+/// save buttons show a spinner meanwhile.
+final listenSaving = ValueNotifier<Set<String>>(const {});
+
+/// Saved in this run, so the button can say so.
+final listenSavedNow = ValueNotifier<Set<String>>(const {});
+
+String _saveKey(ListenResult r, bool video) =>
+    '${r.id}|${video ? 'video' : 'audio'}';
+
 Future<void> saveListened(
   BuildContext context,
   ListenResult r, {
@@ -539,34 +627,135 @@ Future<void> saveListened(
 }) async {
   final s = context.services;
   final l = S.of(context);
+  final key = _saveKey(r, video);
+  if (listenSaving.value.contains(key)) return;
+  if (listenSavedNow.value.contains(key)) {
+    showSnack(context, l.listenSaved);
+    return;
+  }
+  listenSaving.value = {...listenSaving.value, key};
   showSnack(context, l.listenSaving);
+  final wanted = video ? MediaKind.video : MediaKind.audio;
+  String? done;
   try {
     final check = await s.adder.check(r.url);
-    if (check is! AddSite) throw StateError('not a site');
-    final formats = check.extraction.formats;
-    // Formats come best first: sound for «صوت», MP4 picture for «فيديو».
-    var pick = video
-        ? formats.indexWhere(
-            (f) =>
-                f.kind == MediaKind.video &&
-                f.extension.toLowerCase() == 'mp4' &&
-                (f.height ?? 0) <= 1080,
-          )
-        : -1;
-    if (pick < 0) {
-      pick = formats.indexWhere(
-        (f) => f.kind == (video ? MediaKind.video : MediaKind.audio),
-      );
+    switch (check) {
+      case AddAlreadyQueued(:final item) when item.kind == wanted:
+        done = l.alreadyDownloading;
+      case final AddSite site:
+        // Already saved: ask, like the add sheet (George).
+        final dup = site.duplicateInLibrary;
+        Item? replacing;
+        if (dup != null && dup.kind == wanted && context.mounted) {
+          final answer = await askDuplicate(context, dup);
+          if (!context.mounted) return;
+          switch (answer) {
+            case DuplicateChoice.open:
+              unawaited(openExternally(context, dup));
+              return;
+            case DuplicateChoice.replace:
+              replacing = dup;
+            case DuplicateChoice.again:
+              break;
+            case null:
+              return;
+          }
+        }
+        final formats = site.extraction.formats;
+        // Formats come best first: sound for «صوت», MP4 picture for «فيديو».
+        var pick = video
+            ? formats.indexWhere(
+                (f) =>
+                    f.kind == MediaKind.video &&
+                    f.extension.toLowerCase() == 'mp4' &&
+                    (f.height ?? 0) <= 1080,
+              )
+            : -1;
+        if (pick < 0) pick = formats.indexWhere((f) => f.kind == wanted);
+        if (pick < 0) throw StateError('no format');
+        final added = await s.adder.addSite(
+          site,
+          formats[pick],
+          title: r.title.isEmpty ? null : r.title,
+        );
+        if (replacing?.id != null && added.id != null) {
+          replaceWhenDone(s.settings, added.id!, replacing!.id!);
+        }
+        done = l.listenSaved;
+      default:
+        throw StateError('not a site: $check');
     }
-    if (pick < 0) throw StateError('no format');
-    await s.adder.addSite(
-      check,
-      formats[pick],
-      title: r.title.isEmpty ? null : r.title,
-    );
-    if (context.mounted) showSnack(context, l.listenSaved);
+    listenSavedNow.value = {...listenSavedNow.value, key};
+    if (context.mounted) showSnack(context, done);
   } catch (_) {
     if (context.mounted) showSnack(context, l.listenSaveFailed);
+  } finally {
+    listenSaving.value = {...listenSaving.value}..remove(key);
+  }
+}
+
+/// «احفظها بالمكتبة · MP3» with its states: a spinner while it is being
+/// added, a tick once it is in the downloads.
+class ListenSaveButton extends StatelessWidget {
+  const ListenSaveButton({
+    super.key,
+    required this.item,
+    this.height = 52,
+    this.video = false,
+  });
+  final Item item;
+  final double height;
+  final bool video;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = S.of(context);
+    final c = context.colors;
+    final r = ListenResult.fromItem(item);
+    final key = _saveKey(r, video);
+    return ListenableBuilder(
+      listenable: Listenable.merge([listenSaving, listenSavedNow]),
+      builder: (context, _) {
+        final busy = listenSaving.value.contains(key);
+        final saved = listenSavedNow.value.contains(key);
+        return OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            minimumSize: Size(0, height),
+            backgroundColor: c.primary.withValues(alpha: 0.10),
+            foregroundColor: c.primaryStrong,
+            side: BorderSide(color: c.primary.withValues(alpha: 0.25)),
+            shape: const StadiumBorder(),
+            textStyle: context.text.titleSmall!.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          icon: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 200),
+            child: busy
+                ? SizedBox.square(
+                    key: const ValueKey('busy'),
+                    dimension: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.2,
+                      color: c.primaryStrong,
+                    ),
+                  )
+                : Icon(
+                    saved ? Icons.check_circle_rounded : Icons.download_rounded,
+                    key: ValueKey(saved),
+                  ),
+          ),
+          label: Text(
+            busy
+                ? l.listenSavingShort
+                : saved
+                ? l.listenSavedShort
+                : (video ? l.listenSaveVideo : l.listenSaveAudio),
+          ),
+          onPressed: busy ? null : () => saveListened(context, r, video: video),
+        );
+      },
+    );
   }
 }
 
@@ -1246,10 +1435,15 @@ class _NowPlayingPane extends StatelessWidget {
                         const SizedBox(height: 12),
                         ListenModeSwitch(item: item),
                         const SizedBox(height: 12),
-                        StreamCover(
-                          url: item.thumbUrl,
-                          size: box.maxWidth,
-                          radius: 24,
+                        Center(
+                          child: StreamCover(
+                            url: item.thumbUrl,
+                            // Room for «التالي» under the controls.
+                            size: box.maxHeight < 900
+                                ? box.maxWidth * 0.6
+                                : box.maxWidth,
+                            radius: 24,
+                          ),
                         ),
                         const SizedBox(height: 14),
                         Text(
@@ -1330,23 +1524,10 @@ class _NowPlayingPane extends StatelessWidget {
                             ),
                           ],
                         ),
-                        const Spacer(),
-                        OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                            minimumSize: const Size(0, 46),
-                            backgroundColor: c.primary.withValues(alpha: 0.10),
-                            foregroundColor: c.primaryStrong,
-                            side: BorderSide(
-                              color: c.primary.withValues(alpha: 0.25),
-                            ),
-                          ),
-                          icon: const Icon(Icons.download_rounded),
-                          label: Text(l.listenSaveAudio),
-                          onPressed: () => saveListened(
-                            context,
-                            ListenResult.fromItem(item),
-                          ),
-                        ),
+                        const SizedBox(height: 10),
+                        const Expanded(child: ListenSuggestions(compact: true)),
+                        const SizedBox(height: 10),
+                        ListenSaveButton(item: item, height: 46),
                       ],
                     );
                   },
@@ -1497,6 +1678,144 @@ class _ListenModeSwitchState extends State<ListenModeSwitch> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Phones: the suggestions in a sheet from the player.
+Future<void> showListenSuggestions(BuildContext context) =>
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (_) => const FractionallySizedBox(
+        heightFactor: 0.7,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: ListenSuggestions(),
+        ),
+      ),
+    );
+
+/// «التالي»: YouTube's suggestions for the song playing now, with the
+/// autoplay switch. Tapping one plays it, and the rest follow it.
+class ListenSuggestions extends StatelessWidget {
+  const ListenSuggestions({
+    super.key,
+    this.compact = false,
+    this.inline = false,
+  });
+
+  /// Under the phone player: a plain column inside the page's own scroll.
+  final bool inline;
+
+  /// The desktop pane: small rows.
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.services;
+    final l = S.of(context);
+    final c = context.colors;
+    return ListenableBuilder(
+      listenable: Listenable.merge([s.player, s.listen, s.listen.related]),
+      builder: (context, _) {
+        final list = s.listen.related.value;
+        final empty = Text(
+          l.listenUpNextEmpty,
+          textAlign: TextAlign.center,
+          style: context.text.bodySmall!.copyWith(color: c.textMuted),
+        );
+        Widget row(int i) {
+          void play() {
+            final queue = [for (final r in list.skip(i)) r.toItem()];
+            unawaited(s.player.play(queue.first, queue));
+          }
+
+          if (!compact) return _ResultRow(result: list[i], onPlay: play);
+          final r = list[i];
+          return InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: play,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              child: Row(
+                children: [
+                  StreamCover(url: r.thumb, size: 44, radius: 10),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          r.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.text.bodyMedium,
+                        ),
+                        Text(
+                          r.channel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.text.labelSmall!.copyWith(
+                            color: c.textSoft,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    l.listenUpNext,
+                    style: context.text.titleSmall!.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                Text(
+                  l.listenAutoplay,
+                  style: context.text.labelMedium!.copyWith(color: c.textSoft),
+                ),
+                const SizedBox(width: 6),
+                Switch(
+                  value: s.listen.autoplay,
+                  onChanged: (v) => s.listen.autoplay = v,
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            if (inline)
+              if (list.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 24),
+                  child: empty,
+                )
+              else
+                for (var i = 0; i < list.length; i++) row(i)
+            else
+              Expanded(
+                child: list.isEmpty
+                    ? Center(child: empty)
+                    : ListView.builder(
+                        itemCount: list.length,
+                        itemBuilder: (context, i) => row(i),
+                      ),
+              ),
+          ],
+        );
+      },
     );
   }
 }

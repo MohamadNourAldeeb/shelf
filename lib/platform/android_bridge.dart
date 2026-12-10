@@ -274,18 +274,23 @@ class AndroidBridge implements PlatformBridge {
   Future<bool> siteCanMerge() async => true;
 
   @override
-  Future<String> siteInfo(String url) => _site(
+  Future<String> siteInfo(String url, {bool full = false}) => _site(
     () async => (await _channel.invokeMethod<String>('siteInfo', {
       'url': url,
+      'full': full,
       'referer': RequestHints.refererFor(url),
     }))!,
   );
 
   @override
-  Future<String> siteSearch(String query) => _site(
-    () async =>
-        (await _channel.invokeMethod<String>('siteSearch', {'query': query}))!,
-  );
+  Future<String> siteSearch(String query, {String? next, int count = 20}) =>
+      _site(
+        () async => (await _channel.invokeMethod<String>('siteSearch', {
+          'query': query,
+          'next': ?next,
+          'count': count,
+        }))!,
+      );
 
   @override
   Future<String> siteDownload({

@@ -91,6 +91,8 @@ class AndroidWebEngine implements WebEngine {
     final platform = c.platform;
     if (platform is AndroidWebViewController) {
       platform.setMediaPlaybackRequiresUserGesture(false);
+      // Phone pages, not desktop ones, unless "desktop site" is turned on.
+      platform.setUseWideViewPort(false);
       platform.setCustomWidgetCallbacks(
         onShowCustomWidget: (view, onHidden) =>
             e.fullscreen(view, onHidden, true),

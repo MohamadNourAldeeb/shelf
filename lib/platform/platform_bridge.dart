@@ -223,11 +223,15 @@ abstract class PlatformBridge {
   Future<bool> siteCanMerge();
 
   /// yt-dlp's JSON for [url] (`-J --no-playlist`). Throws [SiteEngineException].
-  Future<String> siteInfo(String url);
+  ///
+  /// [full] skips Android's fast NewPipe path and asks yt-dlp itself.
+  Future<String> siteInfo(String url, {bool full = false});
 
   /// YouTube search for the Listen tab: JSON, either
-  /// `{"shelf_search":[...]}` (NewPipe) or yt-dlp's flat playlist.
-  Future<String> siteSearch(String query);
+  /// `{"shelf_search":[...], "shelf_next": page}` (NewPipe) or yt-dlp's flat
+  /// playlist. For more (0.4.5): pass NewPipe's [next] page back, or ask
+  /// yt-dlp for the first [count] again.
+  Future<String> siteSearch(String query, {String? next, int count = 20});
 
   /// Downloads [url] with format selector [format] into [dir] and returns
   /// the finished file's path. Progress arrives on [siteProgress]. Throws

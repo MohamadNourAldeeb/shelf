@@ -186,6 +186,49 @@ class CoverImage extends StatelessWidget {
   }
 }
 
+/// An item's picture: its saved cover, else the site's thumbnail while it
+/// downloads, else [fallback] (George, 0.4.2: show thumbnails on Home).
+class ItemPicture extends StatelessWidget {
+  const ItemPicture({
+    super.key,
+    required this.item,
+    required this.width,
+    required this.height,
+    required this.radius,
+    required this.fallback,
+  });
+  final Item item;
+  final double width;
+  final double height;
+  final double radius;
+  final Widget fallback;
+
+  /// Whether [item] has a picture to show instead of the fallback.
+  static bool has(Item item) =>
+      (item.id != null && Covers.has(item.id!)) ||
+      (item.thumbUrl ?? '').startsWith('http');
+
+  @override
+  Widget build(BuildContext context) {
+    final id = item.id;
+    final Widget? picture = id != null && Covers.has(id)
+        ? CoverImage(id: id, radius: radius, fallback: fallback)
+        : (item.thumbUrl ?? '').startsWith('http')
+        ? ClipRRect(
+            borderRadius: BorderRadius.circular(radius),
+            child: Image.network(
+              item.thumbUrl!,
+              fit: BoxFit.cover,
+              gaplessPlayback: true,
+              errorBuilder: (_, _, _) => fallback,
+            ),
+          )
+        : null;
+    if (picture == null) return fallback;
+    return SizedBox(width: width, height: height, child: picture);
+  }
+}
+
 /// The icon for a kind: note for audio, play for video, picture, file.
 IconData kindIcon(MediaKind kind, {bool outlined = false}) => switch (kind) {
   MediaKind.audio => Icons.music_note_rounded,

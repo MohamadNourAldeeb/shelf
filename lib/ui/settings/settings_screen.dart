@@ -1,4 +1,9 @@
+import 'dart:io';
+
+import 'package:file_selector/file_selector.dart';
+
 import '../../core/error_log.dart';
+import '../../platform/site_engine_desktop.dart';
 
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/services.dart';
@@ -16,7 +21,7 @@ import '../widgets/common.dart';
 import 'save_folder_sheet.dart';
 import '../home/home_screen.dart' show showSnack;
 
-const appVersion = '0.4.2';
+const appVersion = '0.4.5';
 
 /// The accessibility link catcher is left out of this build (0.3.6 with it
 /// would not install on George's phone). Set to true together with the
@@ -40,6 +45,9 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   bool? lockAvailable;
   String? engineVersion;
+
+  /// Windows: YouTube cookies kept for yt-dlp (the bot check).
+  bool ytCookies = false;
   Map<MediaKind, ({int count, int bytes})> kinds = const {};
   int? freeBytes;
 
@@ -66,6 +74,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       (v) => mounted ? setState(() => lockAvailable = v) : null,
     );
     _loadEngineVersion();
+    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+      DesktopSiteEngine.hasCookies().then(
+        (v) => mounted ? setState(() => ytCookies = v) : null,
+      );
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadReport();
       _loadCatcher();
@@ -231,8 +244,46 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       : desktop
                       ? l.siteEngineInstalling
                       : l.siteEngineChecking}${st.siteEngineChecked != null ? '\n${l.siteEngineLastCheck(_when(context, st.siteEngineChecked!))}' : ''}',
-              last: true,
+              last: !desktop,
             ),
+            if (desktop)
+              _Tile(
+                icon: Icons.cookie_outlined,
+                tint: c.warning,
+                title: l.ytCookies,
+                subtitle: ytCookies ? l.ytCookiesOn : l.ytCookiesBody,
+                chevron: !ytCookies,
+                trailing: ytCookies
+                    ? TextButton(
+                        onPressed: () async {
+                          await DesktopSiteEngine.clearCookies();
+                          if (mounted) setState(() => ytCookies = false);
+                        },
+                        child: Text(l.ytCookiesClear),
+                      )
+                    : null,
+                onTap: ytCookies
+                    ? null
+                    : () async {
+                        final f = await openFile(
+                          acceptedTypeGroups: const [
+                            XTypeGroup(
+                              label: 'cookies.txt',
+                              extensions: ['txt'],
+                            ),
+                          ],
+                        );
+                        if (f == null) return;
+                        await DesktopSiteEngine.useCookiesFrom(f.path);
+                        final on = await DesktopSiteEngine.hasCookies();
+                        if (!mounted) return;
+                        setState(() => ytCookies = on);
+                        if (!on && context.mounted) {
+                          showSnack(context, l.ytCookiesBad);
+                        }
+                      },
+                last: true,
+              ),
           ],
         );
 

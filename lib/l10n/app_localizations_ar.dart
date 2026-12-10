@@ -1675,4 +1675,69 @@ class SAr extends S {
 
   @override
   String get listenVideoFailed => 'ما قدرنا نجيب الفيديو هلق. الصوت لسا شغّال.';
+
+  @override
+  String get listenAlreadySaved => 'هي محفوظة بالمكتبة من قبل';
+
+  @override
+  String get listenSavingShort => 'عم نحفظها…';
+
+  @override
+  String get listenSavedShort => 'انحفظت · بالتنزيلات';
+
+  @override
+  String get listenUpNext => 'التالي';
+
+  @override
+  String get listenAutoplay => 'تشغيل تلقائي';
+
+  @override
+  String get listenUpNextEmpty => 'عم نجيب اقتراحات من يوتيوب…';
+
+  @override
+  String get err_botCheck => 'يوتيوب طلب يتأكد إنك مو روبوت.';
+
+  @override
+  String get act_botCheck =>
+      'هاد غالباً بيصير إذا الـ VPN شغّال. طفّيه، أو استثني رف منو، وجرّب كمان مرة. وإذا ضلّ، حط ملف كوكيز يوتيوب من الإعدادات.';
+
+  @override
+  String get ytCookies => 'كوكيز يوتيوب';
+
+  @override
+  String get ytCookiesBody =>
+      'إذا يوتيوب طلب تأكيد إنك مو روبوت، اختار ملف cookies.txt من متصفحك.';
+
+  @override
+  String get ytCookiesOn => 'مفعّلة: yt-dlp عم يستعمل حسابك على يوتيوب.';
+
+  @override
+  String get ytCookiesClear => 'امسح';
+
+  @override
+  String get ytCookiesBad => 'هالملف ما فيه كوكيز يوتيوب.';
+
+  @override
+  String get dupTitle => 'هالملف نزّلتو من قبل';
+
+  @override
+  String dupBody(String title) {
+    return '«$title» موجود بمكتبتك. بدك تفتحو، ولا تنزّلو مرة تانية؟';
+  }
+
+  @override
+  String get dupReplace => 'استبدل القديم';
+
+  @override
+  String get dupKeepBoth => 'نزّل نسخة تانية';
+
+  @override
+  String get linkCopied => 'انتسخ الرابط';
+
+  @override
+  String get clearText => 'امسح';
+
+  @override
+  String get vpnTip =>
+      'ملاحظة: إذا عندك VPN شغّال، يوتيوب ممكن يرفض التنزيل. إذا صار هيك طفّيه أو استثني رف منو.';
 }

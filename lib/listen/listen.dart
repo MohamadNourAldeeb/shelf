@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -86,6 +87,26 @@ String? videoIdOf(String text) {
     if (m != null) return m.group(1);
   }
   return null;
+}
+
+/// NewPipe's next page from a [PlatformBridge.siteSearch] answer, if any.
+String? parseNext(String json) {
+  final root = jsonDecode(json);
+  if (root is! Map) return null;
+  final next = root['shelf_next'];
+  return next is String && next.isNotEmpty ? next : null;
+}
+
+/// One page of results, and how to ask for the next.
+class SearchPage {
+  const SearchPage(this.results, {this.next, this.more = true});
+  final List<ListenResult> results;
+
+  /// NewPipe's page token; null when yt-dlp answered.
+  final String? next;
+
+  /// False when the source said there is nothing more.
+  final bool more;
 }
 
 /// Parses either answer of [PlatformBridge.siteSearch].
@@ -200,6 +221,26 @@ List<Map<String, dynamic>> _playable(Map<String, dynamic> root) =>
   return (url: pick['url'] as String, headers: headers, ext: '${pick['ext']}');
 }
 
+/// YouTube's related videos in a siteInfo answer (Android's NewPipe adds
+/// them as `shelf_related`; yt-dlp has none).
+List<ListenResult> parseRelated(String json, {String? except}) {
+  try {
+    final root = jsonDecode(json);
+    if (root is! Map) return const [];
+    final out = <ListenResult>[];
+    for (final e in root['shelf_related'] as List? ?? const []) {
+      if (e is! Map) continue;
+      final r = ListenResult.fromJson(Map<String, Object?>.from(e));
+      if (r != null && r.id != except && out.every((x) => x.id != r.id)) {
+        out.add(r);
+      }
+    }
+    return out;
+  } catch (_) {
+    return const [];
+  }
+}
+
 /// Search, resolve and the "listened lately" list.
 class ListenService extends ChangeNotifier {
   ListenService({required this.bridge, required this.settings});
@@ -211,7 +252,41 @@ class ListenService extends ChangeNotifier {
   static const maxRecent = 12;
 
   Future<List<ListenResult>> search(String query) async =>
-      parseSearch(await bridge.siteSearch(query));
+      (await searchPage(query)).results;
+
+  /// The first page, with what [searchMore] needs.
+  Future<SearchPage> searchPage(String query) async {
+    final json = await bridge.siteSearch(query);
+    final results = parseSearch(json);
+    return SearchPage(results, next: parseNext(json), more: results.isNotEmpty);
+  }
+
+  /// Hard stop for the endless list; yt-dlp asks again from the top.
+  static const maxResults = 200;
+
+  /// The page after [have] (0.4.5): NewPipe's [next] token, else yt-dlp for
+  /// the first `have + 20` again. Only new ids come back.
+  Future<SearchPage> searchMore(
+    String query,
+    List<ListenResult> have, {
+    String? next,
+  }) async {
+    if (have.length >= maxResults) return const SearchPage([], more: false);
+    final json = next != null
+        ? await bridge.siteSearch(query, next: next)
+        : await bridge.siteSearch(query, count: have.length + 20);
+    final seen = {for (final r in have) r.id};
+    final fresh = [
+      for (final r in parseSearch(json))
+        if (seen.add(r.id)) r,
+    ];
+    final token = parseNext(json);
+    return SearchPage(
+      fresh,
+      next: token,
+      more: fresh.isNotEmpty && (next == null || token != null),
+    );
+  }
 
   /// For [PlayerController.resolveStream].
   // The last answers, so flipping between sound and picture is quick.
@@ -230,12 +305,65 @@ class ListenService extends ChangeNotifier {
     return json;
   }
 
-  /// The picture stream for the video player.
+  /// The picture stream for the video player. Android's quick answer may
+  /// have no picture-and-sound stream; yt-dlp's full one is asked then.
   Future<({String url, Map<String, String> headers})> resolveVideo(
     Item item,
   ) async {
-    final s = pickVideoStream(await _infoFor(item.url));
-    return (url: s.url, headers: s.headers);
+    try {
+      final s = pickVideoStream(await _infoFor(item.url));
+      return (url: s.url, headers: s.headers);
+    } on FormatException {
+      final s = pickVideoStream(await bridge.siteInfo(item.url, full: true));
+      return (url: s.url, headers: s.headers);
+    }
+  }
+
+  // ---- suggestions and autoplay (0.4.2) ----------------------------------
+
+  /// YouTube's suggestions for the song playing now.
+  final related = ValueNotifier<List<ListenResult>>(const []);
+  String? _relatedFor;
+
+  /// Played in this run, so autoplay never loops back.
+  final _played = <String>{};
+
+  static const _autoplayKey = 'listenAutoplay';
+
+  /// After a song, play a suggestion. On unless turned off.
+  bool get autoplay => settings.raw(_autoplayKey) != '0';
+  set autoplay(bool on) {
+    settings.setRaw(_autoplayKey, on ? '1' : '0');
+    notifyListeners();
+  }
+
+  /// For [PlayerController.streamNext]: the first suggestion not heard yet.
+  Item? nextFor(Item current) {
+    final id = videoIdOf(current.url);
+    if (id == null || _relatedFor != id) return null;
+    for (final r in related.value) {
+      if (!_played.contains(r.id)) return r.toItem();
+    }
+    return null;
+  }
+
+  Future<void> _loadRelated(String id, String json, Item item) async {
+    if (_relatedFor != id) {
+      _relatedFor = id;
+      related.value = const [];
+    }
+    var list = parseRelated(json, except: id);
+    if (list.isEmpty) {
+      // yt-dlp gives no suggestions: search for more of the same instead.
+      try {
+        final q = [
+          item.artist ?? '',
+          item.title,
+        ].where((x) => x.trim().isNotEmpty).join(' ');
+        list = (await search(q)).where((r) => r.id != id).toList();
+      } catch (_) {}
+    }
+    if (_relatedFor == id) related.value = list;
   }
 
   Future<({String url, Map<String, String> headers})> resolve(Item item) async {
@@ -257,6 +385,13 @@ class ListenService extends ChangeNotifier {
       } catch (_) {}
     }
     remember(ListenResult.fromItem(item));
+    final id = videoIdOf(item.url);
+    if (id != null) {
+      _played.add(id);
+      if (_relatedFor != id || related.value.isEmpty) {
+        unawaited(_loadRelated(id, json, item));
+      }
+    }
     return (url: s.url, headers: s.headers);
   }
 

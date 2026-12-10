@@ -138,7 +138,9 @@ DownloadException siteError(String stderr) {
       lines.where((l) => l.contains('ERROR')).lastOrNull ??
       lines.take(6).join('\n');
   ErrorCode code;
-  if (s.contains('unsupported url') ||
+  if (s.contains('not a bot') || s.contains('confirm you')) {
+    code = ErrorCode.botCheck;
+  } else if (s.contains('unsupported url') ||
       s.contains('no video formats') ||
       s.contains('no media found')) {
     code = ErrorCode.notMedia;

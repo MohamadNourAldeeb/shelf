@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../core/format.dart';
@@ -37,6 +39,21 @@ class Services {
           ..player = player
           ..library = library;
     player.resolveStream = s.listen.resolve;
+    player.streamNext = s.listen.nextFor;
+    player.streamAutoplay = () => s.listen.autoplay;
+    // "Replace" in the duplicate prompt: the old copy goes once the new one
+    // is safely downloaded, so a failed download never loses the file.
+    engine.events.listen((e) async {
+      if (e is! ItemCompleted || e.item.id == null) return;
+      final old = takeReplaced(settings, e.item.id!);
+      if (old == null) return;
+      final item = await repo.byId(old);
+      if (item != null && item.mediaRef != null) {
+        try {
+          await library.delete([item], alsoFile: true);
+        } catch (_) {}
+      }
+    });
     return s;
   }
 
@@ -83,4 +100,30 @@ class ServicesScope extends InheritedWidget {
 extension ServicesX on BuildContext {
   Services get services => ServicesScope.of(this);
   ShelfFormat get fmt => ServicesScope.of(this).format;
+}
+
+const _replaceKey = 'replaceOnDone';
+
+Map<String, dynamic> _replaceMap(Settings settings) {
+  try {
+    return Map<String, dynamic>.from(
+      jsonDecode(settings.raw(_replaceKey) ?? '{}') as Map,
+    );
+  } catch (_) {
+    return {};
+  }
+}
+
+/// When download [newId] completes, delete item [oldId] and its file.
+void replaceWhenDone(Settings settings, int newId, int oldId) {
+  final m = _replaceMap(settings)..['$newId'] = oldId;
+  settings.setRaw(_replaceKey, jsonEncode(m));
+}
+
+int? takeReplaced(Settings settings, int newId) {
+  final m = _replaceMap(settings);
+  final old = m.remove('$newId');
+  if (old == null) return null;
+  settings.setRaw(_replaceKey, jsonEncode(m));
+  return old is int ? old : int.tryParse('$old');
 }

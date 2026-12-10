@@ -38,4 +38,33 @@ void main() {
     await SingleInstance.close();
     expect(await SingleInstance.forward('https://youtu.be/y'), isFalse);
   });
+
+  test('cookies come inline or from the bridge\'s file', () {
+    String enc(Map<String, Object?> m) =>
+        base64Url.encode(utf8.encode(jsonEncode(m)));
+    const text = '.youtube.com\tTRUE\t/\tTRUE\t0\tSID\tx';
+    expect(
+      SingleInstance.cookiesFrom([
+        '--add',
+        enc({'url': 'https://a', 'cookies': text}),
+      ]),
+      text,
+    );
+    final f = File('${Directory.systemTemp.createTempSync().path}/yt.txt')
+      ..writeAsStringSync(text);
+    expect(
+      SingleInstance.cookiesFrom([
+        '--add',
+        enc({'url': 'https://a', 'cookiesFile': f.path}),
+      ]),
+      text,
+    );
+    expect(
+      SingleInstance.cookiesFrom([
+        '--add',
+        enc({'url': 'https://a'}),
+      ]),
+      isNull,
+    );
+  });
 }

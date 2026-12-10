@@ -213,11 +213,27 @@ class FakeBridge implements PlatformBridge {
 
   /// Fake search answer for the Listen tab.
   String? searchJson;
+
+  /// Fake "more" answer; the last call's arguments.
+  String? searchMoreJson;
+  String? lastSearchNext;
+  int lastSearchCount = 0;
   @override
-  Future<String> siteSearch(String query) async =>
-      searchJson ?? (throw SiteEngineException('ERROR: offline'));
+  Future<String> siteSearch(
+    String query, {
+    String? next,
+    int count = 20,
+  }) async {
+    lastSearchNext = next;
+    lastSearchCount = count;
+    if (count > 20 || next != null) {
+      return searchMoreJson ?? (throw SiteEngineException('ERROR: offline'));
+    }
+    return searchJson ?? (throw SiteEngineException('ERROR: offline'));
+  }
+
   @override
-  Future<String> siteInfo(String url) async =>
+  Future<String> siteInfo(String url, {bool full = false}) async =>
       siteJson ?? (throw SiteEngineException('ERROR: Unsupported URL'));
   @override
   Future<String> siteDownload({

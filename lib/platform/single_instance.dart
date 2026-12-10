@@ -45,6 +45,28 @@ class SingleInstance {
     return null;
   }
 
+  /// YouTube cookies the extension sent along (cookies.txt text, inline as
+  /// `cookies` or in the file named by `cookiesFile`), if any.
+  static String? cookiesFrom(List<String> args) {
+    final i = args.indexOf('--add');
+    if (i < 0 || i + 1 >= args.length) return null;
+    try {
+      final json = jsonDecode(
+        _utf8.decode(base64Url.decode(base64Url.normalize(args[i + 1]))),
+      ) as Map<String, dynamic>;
+      final c = json['cookies'];
+      if (c is String && c.isNotEmpty) return c;
+      // The bridge may keep them in a file instead (off the command line).
+      final f = json['cookiesFile'];
+      if (f is String && f.isNotEmpty && File(f).existsSync()) {
+        return File(f).readAsStringSync();
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// True when another Shelf took [link] (or just came to the front):
   /// this process should exit.
   static Future<bool> forward(String? link) async {

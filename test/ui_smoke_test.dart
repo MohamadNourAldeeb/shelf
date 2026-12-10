@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:async';
 import 'dart:io';
 
@@ -12,6 +13,7 @@ import 'package:shelf/data/item_repository.dart';
 import 'package:shelf/data/models.dart';
 import 'package:shelf/data/settings.dart';
 import 'package:shelf/engine/download_engine.dart';
+import 'package:shelf/listen/listen.dart';
 import 'package:shelf/player/player_controller.dart';
 import 'package:shelf/ui/home/home_screen.dart';
 import 'package:shelf/ui/player/player_screen.dart';
@@ -287,6 +289,16 @@ void main() {
           artist: 'Fairuz Official',
         ),
       );
+      services.listen.related.value = [
+        for (var i = 0; i < 4; i++)
+          ListenResult(
+            id: 'abcdefghij$i',
+            title: 'فيروز - أغنية مقترحة $i',
+            channel: 'Fairuz Official',
+            url: 'https://www.youtube.com/watch?v=abcdefghij$i',
+            seconds: 200 + i,
+          ),
+      ];
       if (name == 'desktop') {
         await tester.tap(find.text('استمع').first);
       } else {
@@ -309,9 +321,75 @@ void main() {
           ),
         );
       }
+      if (name == 'phone') {
+        await tester.drag(
+          find.byType(SingleChildScrollView).last,
+          const Offset(0, -500),
+        );
+        for (var i = 0; i < 10; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(tester.takeException(), isNull);
+        expect(find.byType(ListenSuggestions), findsOneWidget);
+        if (Platform.environment['SHELF_SHOTS'] != null) {
+          await expectLater(
+            find.byType(ShelfApp),
+            matchesGoldenFile('shots/listen_upnext.png'),
+          );
+        }
+      }
       tester.view.reset();
     });
   }
+
+  testWidgets('Listen loads 20 more as the list nears its end', (tester) async {
+    await boot(
+      tester,
+      lang: AppLanguage.en,
+      size: const Size(400, 860),
+      withData: false,
+    );
+    final bridge = services.bridge as FakeBridge;
+    String page(int from, int n, {String? next}) => jsonEncode({
+      'shelf_search': [
+        for (var i = from; i < from + n; i++)
+          {
+            'id': 'vid${i.toString().padLeft(8, '0')}',
+            'title': 'Song $i',
+            'channel': 'Ch',
+            'url': 'https://www.youtube.com/watch?v=vid$i',
+            'duration': 200,
+          },
+      ],
+      'shelf_next': ?next,
+    });
+    bridge.searchJson = page(0, 20, next: 'p2');
+    // The second page repeats one id; it must show once.
+    bridge.searchMoreJson = page(19, 21);
+    await tester.tap(find.text('Listen').first);
+    await tester.pump(const Duration(milliseconds: 600));
+    final box = find.descendant(
+      of: find.byType(ListenScreen),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(box, 'q');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(find.text('Song 0'), findsOneWidget);
+    await tester.dragUntilVisible(
+      find.text('Song 39'),
+      find.byType(CustomScrollView).first,
+      const Offset(0, -400),
+      maxIteration: 60,
+    );
+    expect(bridge.lastSearchNext, 'p2');
+    expect(find.text('Song 19'), findsNothing); // scrolled past, not doubled
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.takeException(), isNull);
+    tester.view.reset();
+  });
 
   testWidgets('empty state and invalid link error', (tester) async {
     await boot(

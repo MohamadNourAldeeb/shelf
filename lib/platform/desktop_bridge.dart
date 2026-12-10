@@ -380,9 +380,11 @@ class DesktopBridge implements PlatformBridge {
   @override
   Future<bool> siteCanMerge() async => await _siteEngine.ffmpeg() != null;
   @override
-  Future<String> siteInfo(String url) => _siteEngine.info(url);
+  Future<String> siteInfo(String url, {bool full = false}) =>
+      _siteEngine.info(url);
   @override
-  Future<String> siteSearch(String query) => _siteEngine.search(query);
+  Future<String> siteSearch(String query, {String? next, int count = 20}) =>
+      _siteEngine.search(query, count: count);
   @override
   Future<String> siteDownload({
     required int id,

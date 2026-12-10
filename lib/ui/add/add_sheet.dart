@@ -19,6 +19,7 @@ import '../../platform/android_bridge.dart';
 import '../../platform/platform_bridge.dart';
 import '../../l10n/app_localizations.dart';
 import 'checking_view.dart';
+import '../library/item_actions.dart' show openExternally;
 import '../widgets/common.dart' show kindIcon;
 
 /// O1 / D1: probe → choose → added, or error (design §3.2). Opens as a
@@ -75,6 +76,12 @@ class _AddSheetState extends State<AddSheet> {
   ErrorCode? error;
   String? errorDetail;
   bool slow = false;
+
+  /// The duplicate prompt was answered ("replace" keeps the old item here
+  /// until the new one completes).
+  bool _dupAnswered = false;
+  bool _vpnTip = false;
+  Item? _replacing;
   bool offline = false;
   late int parts;
   bool partsOpen = false;
@@ -129,6 +136,30 @@ class _AddSheetState extends State<AddSheet> {
         : await check;
     _slowTimer?.cancel();
     if (!mounted) return;
+    // Already in the library: ask first (George: no silent duplicates).
+    final dup = switch (result) {
+      AddReady(:final duplicateInLibrary) => duplicateInLibrary,
+      AddSite(:final duplicateInLibrary) => duplicateInLibrary,
+      _ => null,
+    };
+    if (dup != null) {
+      final answer = await askDuplicate(context, dup);
+      if (!mounted) return;
+      switch (answer) {
+        case DuplicateChoice.open:
+          Navigator.of(context).pop();
+          unawaited(openExternally(context, dup));
+          return;
+        case DuplicateChoice.replace:
+          _replacing = dup;
+        case DuplicateChoice.again:
+          break;
+        case null:
+          Navigator.of(context).pop();
+          return;
+      }
+      _dupAnswered = true;
+    }
     switch (result) {
       case AddReady():
         ready = result;
@@ -137,12 +168,18 @@ class _AddSheetState extends State<AddSheet> {
         // A default format with no duplicate and no metered prompt skips
         // the choice (FR-3).
         if (s.settings.defaultFormat != DefaultFormat.ask &&
-            result.duplicateInLibrary == null &&
+            (result.duplicateInLibrary == null || _dupAnswered) &&
             !_needsMeteredConfirm) {
           await _confirm();
         }
       case AddSite():
         site = result;
+        if (s.bridge.isDesktop &&
+            youtubeId(url) != null &&
+            s.settings.raw('tip.vpn') == null) {
+          _vpnTip = true;
+          s.settings.setRaw('tip.vpn', '1');
+        }
         title.text = result.extraction.title;
         final formats = result.extraction.formats;
         final wantsAudio = s.settings.defaultFormat == DefaultFormat.audioOnly;
@@ -156,7 +193,7 @@ class _AddSheetState extends State<AddSheet> {
             : (hd >= 0 ? hd : 0);
         setState(() => step = _Step.choose);
         if (s.settings.defaultFormat != DefaultFormat.ask &&
-            result.duplicateInLibrary == null &&
+            (result.duplicateInLibrary == null || _dupAnswered) &&
             !_needsMeteredConfirm) {
           await _confirm();
         }
@@ -222,14 +259,19 @@ class _AddSheetState extends State<AddSheet> {
 
   Future<void> _confirm() async {
     final s = context.services;
+    final Item added;
     if (site != null) {
-      await s.adder.addSite(
+      added = await s.adder.addSite(
         site!,
         site!.extraction.formats[choice],
         title: title.text,
       );
     } else {
-      await s.adder.add(ready!, parts: parts, title: title.text);
+      added = await s.adder.add(ready!, parts: parts, title: title.text);
+    }
+    final old = _replacing;
+    if (old?.id != null && added.id != null) {
+      replaceWhenDone(s.settings, added.id!, old!.id!);
     }
     if (!mounted) return;
     setState(() => step = _Step.added);
@@ -356,7 +398,7 @@ class _AddSheetState extends State<AddSheet> {
     final c = context.colors;
     final f = context.fmt;
     final probe = ready!.probe;
-    final dup = ready!.duplicateInLibrary;
+    final dup = _dupAnswered ? null : ready!.duplicateInLibrary;
     final kindLabel = switch (probe.kind) {
       MediaKind.video => l.formatVideo,
       MediaKind.audio => l.formatAudio,
@@ -491,7 +533,7 @@ class _AddSheetState extends State<AddSheet> {
     final c = context.colors;
     final f = context.fmt;
     final x = site!.extraction;
-    final dup = site!.duplicateInLibrary;
+    final dup = _dupAnswered ? null : site!.duplicateInLibrary;
     final metered = _needsMeteredConfirm;
     final chosen = x.formats[choice];
     final meta = [
@@ -610,6 +652,30 @@ class _AddSheetState extends State<AddSheet> {
             ),
           ),
         ),
+        // Windows, first YouTube link: the VPN tip, once (George).
+        if (_vpnTip) ...[
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: c.warning.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(Tok.rField),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.vpn_lock_rounded, size: 18, color: c.warning),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    l.vpnTip,
+                    style: context.text.bodySmall!.copyWith(color: c.warning),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
         if (dup != null) ...[
           const SizedBox(height: 4),
           Text(
@@ -888,4 +954,44 @@ String? validateLink(BuildContext context, String value) {
   final url = extractFirstUrl(value.trim()) ?? '';
   if (url.isEmpty || !isHttpUrl(url)) return S.of(context).notALink;
   return null;
+}
+
+enum DuplicateChoice { open, replace, again }
+
+/// "You already have this": open it, replace it, or keep both.
+Future<DuplicateChoice?> askDuplicate(BuildContext context, Item dup) {
+  final l = S.of(context);
+  final c = context.colors;
+  return showDialog<DuplicateChoice>(
+    context: context,
+    builder: (context) => AlertDialog(
+      icon: Icon(Icons.library_add_check_rounded, color: c.warning),
+      title: Text(l.dupTitle),
+      content: Text(l.dupBody(dup.title)),
+      actionsAlignment: MainAxisAlignment.center,
+      actionsOverflowDirection: VerticalDirection.down,
+      actionsOverflowButtonSpacing: 6,
+      actions: [
+        FilledButton.icon(
+          icon: const Icon(Icons.play_arrow_rounded),
+          onPressed: () => Navigator.of(context).pop(DuplicateChoice.open),
+          label: Text(l.open),
+        ),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.swap_horiz_rounded),
+          onPressed: () => Navigator.of(context).pop(DuplicateChoice.replace),
+          label: Text(l.dupReplace),
+        ),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.copy_all_rounded),
+          onPressed: () => Navigator.of(context).pop(DuplicateChoice.again),
+          label: Text(l.dupKeepBoth),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l.cancel),
+        ),
+      ],
+    ),
+  );
 }

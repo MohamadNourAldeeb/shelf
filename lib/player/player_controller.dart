@@ -72,7 +72,23 @@ class PlayerController extends ChangeNotifier {
 
   Item? get current =>
       _index >= 0 && _index < _queue.length ? _queue[_index] : null;
-  bool get hasNext => shuffle ? _queue.length > 1 : _index < _queue.length - 1;
+  bool get hasNext =>
+      (shuffle ? _queue.length > 1 : _index < _queue.length - 1) ||
+      _suggestion() != null;
+
+  /// «استمع»: the next suggestion after a streamed song (set by Services).
+  Item? Function(Item current)? streamNext;
+
+  /// «استمع»: whether a streamed song ends into the next one by itself.
+  bool Function()? streamAutoplay;
+
+  Item? _suggestion() {
+    final item = current;
+    if (item == null || !item.stream || streamNext == null) return null;
+    if (shuffle ? _queue.length > 1 : _index < _queue.length - 1) return null;
+    return streamNext!(item);
+  }
+
   bool get hasPrevious => _index > 0;
 
   /// Repeat the current file when it ends.
@@ -343,6 +359,12 @@ class PlayerController extends ChangeNotifier {
     if (repeatOne) {
       player.seek(Duration.zero);
       player.play();
+    } else if (item != null &&
+        item.stream &&
+        !(streamAutoplay?.call() ?? true)) {
+      // Autoplay off: a streamed song just stops.
+      player.pause();
+      player.seek(Duration.zero);
     } else if (hasNext) {
       next();
     } else {
@@ -370,6 +392,8 @@ class PlayerController extends ChangeNotifier {
 
   Future<void> next() async {
     if (!hasNext) return;
+    final more = _suggestion();
+    if (more != null) _queue.insert(_index + 1, more);
     await _savePosition();
     if (shuffle) {
       var j = _random.nextInt(_queue.length - 1);

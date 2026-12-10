@@ -1,7 +1,12 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shelf/data/database.dart';
+import 'package:shelf/data/settings.dart';
 import 'package:shelf/listen/listen.dart';
+
+import 'helpers.dart';
 
 void main() {
   test('search answers from NewPipe and yt-dlp both parse', () {
@@ -168,5 +173,83 @@ void main() {
       () => pickVideoStream(jsonEncode({'formats': []})),
       throwsFormatException,
     );
+  });
+
+  test('suggestions from the quick answer, without the song itself', () {
+    final json = jsonEncode({
+      'id': 'aaaaaaaaaaa',
+      'shelf_related': [
+        {
+          'id': 'aaaaaaaaaaa',
+          'title': 'self',
+          'channel': 'c',
+          'duration': 60,
+          'url': 'https://www.youtube.com/watch?v=aaaaaaaaaaa',
+        },
+        {
+          'id': 'bbbbbbbbbbb',
+          'title': 'next',
+          'channel': 'c',
+          'duration': 200,
+          'url': 'https://www.youtube.com/watch?v=bbbbbbbbbbb',
+        },
+        {
+          'id': 'bbbbbbbbbbb',
+          'title': 'dup',
+          'channel': 'c',
+          'duration': 200,
+          'url': 'https://www.youtube.com/watch?v=bbbbbbbbbbb',
+        },
+      ],
+    });
+    final r = parseRelated(json, except: 'aaaaaaaaaaa');
+    expect(r.map((x) => x.title), ['next']);
+    expect(parseRelated('{}'), isEmpty);
+    expect(parseRelated('not json'), isEmpty);
+  });
+
+  test('more results: NewPipe page token, else yt-dlp asks for more', () async {
+    final tmp = await Directory.systemTemp.createTemp('shelf_more');
+    final db = await openShelfDatabase(path: '${tmp.path}/s.db');
+    final bridge = FakeBridge(tmp);
+    final listen = ListenService(
+      bridge: bridge,
+      settings: await Settings.load(db),
+    );
+    Map<String, Object?> e(String id) => {
+      'id': id,
+      'title': 't$id',
+      'channel': 'c',
+      'url': 'https://www.youtube.com/watch?v=$id',
+    };
+    // NewPipe: the token goes back, repeats are dropped.
+    bridge.searchJson = jsonEncode({
+      'shelf_search': [e('aaaaaaaaaaa'), e('bbbbbbbbbbb')],
+      'shelf_next': '{"url":"u"}',
+    });
+    final first = await listen.searchPage('q');
+    expect(first.next, '{"url":"u"}');
+    expect(first.more, isTrue);
+    bridge.searchMoreJson = jsonEncode({
+      'shelf_search': [e('bbbbbbbbbbb'), e('ccccccccccc')],
+    });
+    final more = await listen.searchMore('q', first.results, next: first.next);
+    expect(bridge.lastSearchNext, '{"url":"u"}');
+    expect(more.results.map((r) => r.id), ['ccccccccccc']);
+    expect(more.more, isFalse); // no next token: the end
+    // yt-dlp: no token, so ask for the first have + 20 and keep the new ones.
+    bridge.searchJson = jsonEncode({
+      'entries': [e('aaaaaaaaaaa')],
+    });
+    final y = await listen.searchPage('q');
+    expect(y.next, isNull);
+    bridge.searchMoreJson = jsonEncode({
+      'entries': [e('aaaaaaaaaaa'), e('ddddddddddd')],
+    });
+    final ym = await listen.searchMore('q', y.results);
+    expect(bridge.lastSearchCount, 21);
+    expect(ym.results.map((r) => r.id), ['ddddddddddd']);
+    expect(ym.more, isTrue);
+    await db.close();
   });
 }

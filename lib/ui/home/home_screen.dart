@@ -845,13 +845,19 @@ class _LeadCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              GlowTile(
-                color: tint,
-                icon: kindIcon(item.kind, outlined: true),
+              ItemPicture(
+                item: item,
                 width: 72,
                 height: 44,
                 radius: 14,
-                iconSize: 20,
+                fallback: GlowTile(
+                  color: tint,
+                  icon: kindIcon(item.kind, outlined: true),
+                  width: 72,
+                  height: 44,
+                  radius: 14,
+                  iconSize: 20,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -1146,14 +1152,42 @@ class _RecentTile extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            GlowTile(
-              color: tint,
-              icon: kindIcon(item.kind, outlined: true),
-              width: 150,
-              height: 76,
-              badge: item.durationMs == null
-                  ? null
-                  : f.clock(Duration(milliseconds: item.durationMs!)),
+            Stack(
+              children: [
+                ItemPicture(
+                  item: item,
+                  width: 150,
+                  height: 76,
+                  radius: 18,
+                  fallback: GlowTile(
+                    color: tint,
+                    icon: kindIcon(item.kind, outlined: true),
+                    width: 150,
+                    height: 76,
+                    badge: item.durationMs == null
+                        ? null
+                        : f.clock(Duration(milliseconds: item.durationMs!)),
+                  ),
+                ),
+                if (ItemPicture.has(item) && item.durationMs != null)
+                  PositionedDirectional(
+                    bottom: 6,
+                    end: 6,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.7),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        f.clock(Duration(milliseconds: item.durationMs!)),
+                        style: context.text.labelSmall!.copyWith(
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
             const SizedBox(height: 8),
             Text(

@@ -1687,4 +1687,69 @@ class SEn extends S {
   @override
   String get listenVideoFailed =>
       'Couldn\'t get the video now. The sound keeps playing.';
+
+  @override
+  String get listenAlreadySaved => 'It\'s already in your library';
+
+  @override
+  String get listenSavingShort => 'Saving…';
+
+  @override
+  String get listenSavedShort => 'Saved · in downloads';
+
+  @override
+  String get listenUpNext => 'Up next';
+
+  @override
+  String get listenAutoplay => 'Autoplay';
+
+  @override
+  String get listenUpNextEmpty => 'Getting suggestions from YouTube…';
+
+  @override
+  String get err_botCheck => 'YouTube wants to confirm you\'re not a bot.';
+
+  @override
+  String get act_botCheck =>
+      'This usually happens with a VPN on. Turn it off or exclude Shelf from it, then try again. If it keeps happening, add a YouTube cookies file in Settings.';
+
+  @override
+  String get ytCookies => 'YouTube cookies';
+
+  @override
+  String get ytCookiesBody =>
+      'If YouTube asks to confirm you\'re not a bot, pick a cookies.txt from your browser.';
+
+  @override
+  String get ytCookiesOn => 'On: yt-dlp uses your YouTube account.';
+
+  @override
+  String get ytCookiesClear => 'Remove';
+
+  @override
+  String get ytCookiesBad => 'That file has no YouTube cookies.';
+
+  @override
+  String get dupTitle => 'You already downloaded this';
+
+  @override
+  String dupBody(String title) {
+    return '“$title” is in your library. Open it, or download it again?';
+  }
+
+  @override
+  String get dupReplace => 'Replace the old one';
+
+  @override
+  String get dupKeepBoth => 'Download another copy';
+
+  @override
+  String get linkCopied => 'Link copied';
+
+  @override
+  String get clearText => 'Clear';
+
+  @override
+  String get vpnTip =>
+      'Tip: with a VPN on, YouTube may refuse downloads. If that happens, turn it off or exclude Shelf from it.';
 }

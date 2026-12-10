@@ -36,6 +36,15 @@ bool isHttpUrl(String value) {
 /// Normalises a URL for duplicate detection (FR-8): lowercase scheme and
 /// host, fragment removed. Path and query are kept as-is because they are
 /// case-sensitive on most servers.
+/// The video id of a YouTube link (watch, youtu.be, shorts, live, embed),
+/// so the same video is found whatever form its link took.
+String? youtubeId(String url) {
+  final m = RegExp(
+    r'(?:youtube(?:-nocookie)?\.com/(?:watch\?(?:.*&)?v=|shorts/|live/|embed/)|youtu\.be/)([\w-]{11})',
+  ).firstMatch(url);
+  return m?.group(1);
+}
+
 String normalizeUrl(String url) {
   final uri = Uri.parse(url.trim());
   return uri

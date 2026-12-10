@@ -3099,6 +3099,126 @@ abstract class S {
   /// In en, this message translates to:
   /// **'Couldn\'t get the video now. The sound keeps playing.'**
   String get listenVideoFailed;
+
+  /// No description provided for @listenAlreadySaved.
+  ///
+  /// In en, this message translates to:
+  /// **'It\'s already in your library'**
+  String get listenAlreadySaved;
+
+  /// No description provided for @listenSavingShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving…'**
+  String get listenSavingShort;
+
+  /// No description provided for @listenSavedShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved · in downloads'**
+  String get listenSavedShort;
+
+  /// No description provided for @listenUpNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Up next'**
+  String get listenUpNext;
+
+  /// No description provided for @listenAutoplay.
+  ///
+  /// In en, this message translates to:
+  /// **'Autoplay'**
+  String get listenAutoplay;
+
+  /// No description provided for @listenUpNextEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Getting suggestions from YouTube…'**
+  String get listenUpNextEmpty;
+
+  /// No description provided for @err_botCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'YouTube wants to confirm you\'re not a bot.'**
+  String get err_botCheck;
+
+  /// No description provided for @act_botCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'This usually happens with a VPN on. Turn it off or exclude Shelf from it, then try again. If it keeps happening, add a YouTube cookies file in Settings.'**
+  String get act_botCheck;
+
+  /// No description provided for @ytCookies.
+  ///
+  /// In en, this message translates to:
+  /// **'YouTube cookies'**
+  String get ytCookies;
+
+  /// No description provided for @ytCookiesBody.
+  ///
+  /// In en, this message translates to:
+  /// **'If YouTube asks to confirm you\'re not a bot, pick a cookies.txt from your browser.'**
+  String get ytCookiesBody;
+
+  /// No description provided for @ytCookiesOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On: yt-dlp uses your YouTube account.'**
+  String get ytCookiesOn;
+
+  /// No description provided for @ytCookiesClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get ytCookiesClear;
+
+  /// No description provided for @ytCookiesBad.
+  ///
+  /// In en, this message translates to:
+  /// **'That file has no YouTube cookies.'**
+  String get ytCookiesBad;
+
+  /// No description provided for @dupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You already downloaded this'**
+  String get dupTitle;
+
+  /// No description provided for @dupBody.
+  ///
+  /// In en, this message translates to:
+  /// **'“{title}” is in your library. Open it, or download it again?'**
+  String dupBody(String title);
+
+  /// No description provided for @dupReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace the old one'**
+  String get dupReplace;
+
+  /// No description provided for @dupKeepBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Download another copy'**
+  String get dupKeepBoth;
+
+  /// No description provided for @linkCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Link copied'**
+  String get linkCopied;
+
+  /// No description provided for @clearText.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get clearText;
+
+  /// No description provided for @vpnTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Tip: with a VPN on, YouTube may refuse downloads. If that happens, turn it off or exclude Shelf from it.'**
+  String get vpnTip;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

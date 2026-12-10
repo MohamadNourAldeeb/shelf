@@ -83,7 +83,23 @@ class _BrowserScreenState extends State<BrowserScreen> {
     };
     session.onHideFullscreen = _leaveFullscreen;
     address.text = session.url;
+    addressFocus.addListener(_onAddressFocus);
     WidgetsBinding.instance.addPostFrameCallback((_) => _onOpenRequest());
+  }
+
+  /// Tapping the address while a page is open: the whole link, selected,
+  /// ready to copy, paste over or search (George). A second tap places the
+  /// cursor as usual.
+  void _onAddressFocus() {
+    if (!addressFocus.hasFocus) return;
+    if (address.text.isEmpty) address.text = session.url;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !addressFocus.hasFocus) return;
+      address.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: address.text.length,
+      );
+    });
   }
 
   @override
@@ -660,7 +676,11 @@ class _BrowserScreenState extends State<BrowserScreen> {
                       Positioned.fill(
                         key: ObjectKey(t),
                         child: Offstage(
-                          offstage: i != session.index || t.blank,
+                          // The tab on screen stays laid out even under the
+                          // start page, so its view is full size before a
+                          // page loads (one built hidden opened pages at
+                          // desktop width on phones, George 0.4.2).
+                          offstage: i != session.index,
                           child: t.engine.view(),
                         ),
                       ),
@@ -796,10 +816,6 @@ class _BrowserScreenState extends State<BrowserScreen> {
                 textInputAction: TextInputAction.go,
                 autocorrect: false,
                 enableSuggestions: false,
-                onTap: () => address.selection = TextSelection(
-                  baseOffset: 0,
-                  extentOffset: address.text.length,
-                ),
                 onSubmitted: _go,
                 style: context.text.bodyMedium!.copyWith(
                   fontSize: compact ? 14 : 15,
@@ -819,6 +835,44 @@ class _BrowserScreenState extends State<BrowserScreen> {
               ),
             ),
           ),
+          // While typing: copy, paste and clear, like any phone browser.
+          if (compact)
+            ListenableBuilder(
+              listenable: addressFocus,
+              builder: (context, _) {
+                if (!addressFocus.hasFocus) return const SizedBox.shrink();
+                Widget btn(IconData icon, String tip, VoidCallback onTap) =>
+                    IconButton(
+                      tooltip: tip,
+                      visualDensity: VisualDensity.compact,
+                      iconSize: 18,
+                      onPressed: onTap,
+                      icon: Icon(icon, color: c.textSoft),
+                    );
+                return Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    btn(Icons.copy_rounded, l.browserCopyLink, () {
+                      Clipboard.setData(ClipboardData(text: address.text));
+                      showSnack(context, l.linkCopied);
+                    }),
+                    btn(Icons.content_paste_rounded, l.paste, () async {
+                      final t = (await Clipboard.getData(Clipboard.kTextPlain))
+                          ?.text;
+                      if (t == null || t.trim().isEmpty) return;
+                      address.text = t.trim();
+                      address.selection = TextSelection.collapsed(
+                        offset: address.text.length,
+                      );
+                    }),
+                    btn(Icons.close_rounded, l.clearText, () {
+                      address.clear();
+                      addressFocus.requestFocus();
+                    }),
+                  ],
+                );
+              },
+            ),
           if (!compact)
             Pressable(
               onTap: () => _go(address.text),

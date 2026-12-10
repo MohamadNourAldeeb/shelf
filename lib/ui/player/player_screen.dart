@@ -11,9 +11,8 @@ import '../widgets/common.dart' show CoverImage;
 import '../widgets/fx.dart';
 import '../widgets/tour.dart';
 import '../widgets/tours.dart';
-import '../../listen/listen.dart';
 import '../listen/listen_screen.dart'
-    show ListenModeSwitch, saveListened, StreamCover;
+    show ListenModeSwitch, ListenSaveButton, ListenSuggestions, StreamCover;
 
 /// Full player (design "Player"): slides up over the app, swipe down to
 /// put it back in the mini player.
@@ -385,460 +384,444 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 ),
               ),
               SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-                  child: Column(
-                    children: [
-                      SizedBox(
-                        height: 64,
-                        child: Row(
-                          children: [
-                            _HeaderButton(
-                              icon: Icons.keyboard_arrow_down_rounded,
-                              tooltip: l.minimizePlayer,
-                              onTap: () => Navigator.of(context).maybePop(),
+                child: _UpNextScroll(
+                  enabled: stream,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+                    child: Column(
+                      children: [
+                        SizedBox(
+                          height: 64,
+                          child: Row(
+                            children: [
+                              _HeaderButton(
+                                icon: Icons.keyboard_arrow_down_rounded,
+                                tooltip: l.minimizePlayer,
+                                onTap: () => Navigator.of(context).maybePop(),
+                              ),
+                              Expanded(
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Text(
+                                      l.playingFrom,
+                                      style: context.text.bodySmall,
+                                    ),
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        if (stream) ...[
+                                          Icon(
+                                            Icons.headphones_rounded,
+                                            size: 16,
+                                            color: c.primaryStrong,
+                                          ),
+                                          const SizedBox(width: 6),
+                                        ],
+                                        Flexible(
+                                          child: Text(
+                                            stream
+                                                ? l.fromListen
+                                                : pc.currentIsVideo
+                                                ? l.fromLibraryVideo
+                                                : l.fromLibraryAudio,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: context.text.titleSmall!
+                                                .copyWith(
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (stream)
+                                // Saving is the big button below (George).
+                                const SizedBox(width: 44)
+                              else
+                                _HeaderButton(
+                                  icon: Icons.more_horiz_rounded,
+                                  tooltip: l.moreFor(item.title),
+                                  onTap: () =>
+                                      showItemSheet(context, item, [item]),
+                                ),
+                            ],
+                          ),
+                        ),
+                        if (stream) ...[
+                          const SizedBox(height: 4),
+                          ListenModeSwitch(item: item),
+                          Expanded(
+                            child: Center(
+                              child: FittedBox(
+                                child: StreamCover(
+                                  url: item.thumbUrl,
+                                  size: disc,
+                                  glow: tint,
+                                ),
+                              ),
                             ),
+                          ),
+                        ] else
+                          Expanded(
+                            child: Center(
+                              child: SizedBox.square(
+                                dimension: disc,
+                                child: Stack(
+                                  alignment: Alignment.center,
+                                  clipBehavior: Clip.none,
+                                  children: [
+                                    Positioned.fill(
+                                      left: -30,
+                                      top: -30,
+                                      right: -30,
+                                      bottom: -30,
+                                      child: DecoratedBox(
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          gradient: RadialGradient(
+                                            colors: [
+                                              tint.withValues(alpha: 0.25),
+                                              tint.withValues(alpha: 0),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    AnimatedScale(
+                                      scale: p.playing ? 1 : 0.92,
+                                      duration: context.motion(
+                                        const Duration(milliseconds: 500),
+                                      ),
+                                      curve: Curves.easeOutBack,
+                                      child: Spin(
+                                        running: p.playing,
+                                        child: CustomPaint(
+                                          painter: _RecordPainter(
+                                            groove: c.surface,
+                                            base: c.field,
+                                            rim: c.divider,
+                                          ),
+                                          child: Center(
+                                            child: Hero(
+                                              tag: 'player-art',
+                                              child: _RecordLabel(
+                                                id: item.id ?? -1,
+                                                size: disc * 0.46,
+                                                hole: c.bg,
+                                                fallback: GlowTile(
+                                                  color: tint,
+                                                  icon:
+                                                      Icons.music_note_rounded,
+                                                  width: disc * 0.414,
+                                                  height: disc * 0.414,
+                                                  radius: 999,
+                                                  iconSize: disc * 0.16,
+                                                  strong: true,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
                             Expanded(
                               child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    l.playingFrom,
-                                    style: context.text.bodySmall,
+                                    isolate(item.title),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: context.text.headlineSmall!.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                      height: 32 / 22,
+                                    ),
                                   ),
-                                  Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      if (stream) ...[
-                                        Icon(
-                                          Icons.headphones_rounded,
-                                          size: 16,
-                                          color: c.primaryStrong,
-                                        ),
-                                        const SizedBox(width: 6),
+                                  if (stream)
+                                    Text(
+                                      item.artist ?? '',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: context.text.bodySmall!.copyWith(
+                                        fontSize: 13,
+                                      ),
+                                    )
+                                  else
+                                    Text(
+                                      [
+                                        if (item.extension.isNotEmpty)
+                                          item.extension.toUpperCase(),
+                                        f.bytes(item.totalBytes),
+                                        if (when != null && when.isNotEmpty)
+                                          l.downloadedWhen(when),
+                                      ].join(' · '),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: context.text.bodySmall!.copyWith(
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: EqBars(playing: p.playing),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 20),
+                        // The timeline always runs left → right, like every media
+                        // player; the labels are LTR too (§9).
+                        Directionality(
+                          textDirection: TextDirection.ltr,
+                          child: Column(
+                            children: [
+                              _SeekBar(
+                                value: fraction,
+                                buffered: stream && dur.inMilliseconds > 0
+                                    ? p.bufferedPosition.inMilliseconds /
+                                          dur.inMilliseconds
+                                    : 0,
+                                enabled: dur > Duration.zero,
+                                label: l.positionOf(f.clock(pos), f.clock(dur)),
+                                onChanged: (v) => setState(() => _scrub = v),
+                                onDone: (v) {
+                                  pc.seek(dur * v);
+                                  setState(() => _scrub = null);
+                                },
+                              ),
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    f.clock(
+                                      _scrub == null ? pos : dur * _scrub!,
+                                    ),
+                                    style: context.text.bodySmall!.copyWith(
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
                                       ],
-                                      Flexible(
-                                        child: Text(
-                                          stream
-                                              ? l.fromListen
-                                              : pc.currentIsVideo
-                                              ? l.fromLibraryVideo
-                                              : l.fromLibraryAudio,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: context.text.titleSmall!
-                                              .copyWith(
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                        ),
-                                      ),
-                                    ],
+                                    ),
+                                  ),
+                                  Text(
+                                    f.clock(dur),
+                                    style: context.text.bodySmall!.copyWith(
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
                                   ),
                                 ],
                               ),
-                            ),
-                            if (stream)
-                              _HeaderButton(
-                                icon: Icons.download_rounded,
-                                tooltip: l.listenSave,
-                                onTap: () => saveListened(
-                                  context,
-                                  ListenResult.fromItem(item),
-                                ),
-                              )
-                            else
-                              _HeaderButton(
-                                icon: Icons.more_horiz_rounded,
-                                tooltip: l.moreFor(item.title),
-                                onTap: () =>
-                                    showItemSheet(context, item, [item]),
-                              ),
-                          ],
-                        ),
-                      ),
-                      if (stream) ...[
-                        const SizedBox(height: 4),
-                        ListenModeSwitch(item: item),
-                        Expanded(
-                          child: Center(
-                            child: FittedBox(
-                              child: StreamCover(
-                                url: item.thumbUrl,
-                                size: disc,
-                                glow: tint,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ] else
-                        Expanded(
-                          child: Center(
-                            child: SizedBox.square(
-                              dimension: disc,
-                              child: Stack(
-                                alignment: Alignment.center,
-                                clipBehavior: Clip.none,
+                              const SizedBox(height: 12),
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Positioned.fill(
-                                    left: -30,
-                                    top: -30,
-                                    right: -30,
-                                    bottom: -30,
-                                    child: DecoratedBox(
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        gradient: RadialGradient(
-                                          colors: [
-                                            tint.withValues(alpha: 0.25),
-                                            tint.withValues(alpha: 0),
+                                  round(
+                                    Icons.skip_previous_rounded,
+                                    l.previous,
+                                    pc.previous,
+                                  ),
+                                  round(
+                                    Icons.replay_10_rounded,
+                                    l.seekBack,
+                                    () =>
+                                        pc.seekBy(const Duration(seconds: -10)),
+                                    box: 52,
+                                    iconSize: 30,
+                                  ),
+                                  Tooltip(
+                                    message: l.playPause,
+                                    child: Pressable(
+                                      onTap: pc.toggle,
+                                      semanticLabel: l.playPause,
+                                      scale: 0.9,
+                                      child: Container(
+                                        width: 78,
+                                        height: 78,
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          gradient: const LinearGradient(
+                                            begin: Alignment(-0.4, -1),
+                                            end: Alignment(0.4, 1),
+                                            colors: [
+                                              Color(0xFF9BFBB2),
+                                              Color(0xFF4FD97A),
+                                            ],
+                                          ),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: c.primary.withValues(
+                                                alpha: 0.35,
+                                              ),
+                                              blurRadius: 34,
+                                              offset: const Offset(0, 12),
+                                            ),
                                           ],
                                         ),
-                                      ),
-                                    ),
-                                  ),
-                                  AnimatedScale(
-                                    scale: p.playing ? 1 : 0.92,
-                                    duration: context.motion(
-                                      const Duration(milliseconds: 500),
-                                    ),
-                                    curve: Curves.easeOutBack,
-                                    child: Spin(
-                                      running: p.playing,
-                                      child: CustomPaint(
-                                        painter: _RecordPainter(
-                                          groove: c.surface,
-                                          base: c.field,
-                                          rim: c.divider,
-                                        ),
-                                        child: Center(
-                                          child: Hero(
-                                            tag: 'player-art',
-                                            child: _RecordLabel(
-                                              id: item.id ?? -1,
-                                              size: disc * 0.46,
-                                              hole: c.bg,
-                                              fallback: GlowTile(
-                                                color: tint,
-                                                icon: Icons.music_note_rounded,
-                                                width: disc * 0.414,
-                                                height: disc * 0.414,
-                                                radius: 999,
-                                                iconSize: disc * 0.16,
-                                                strong: true,
+                                        child: AnimatedSwitcher(
+                                          duration: context.motion(Tok.short),
+                                          transitionBuilder: (child, a) =>
+                                              RotationTransition(
+                                                turns: Tween(
+                                                  begin: 0.75,
+                                                  end: 1.0,
+                                                ).animate(a),
+                                                child: ScaleTransition(
+                                                  scale: a,
+                                                  child: child,
+                                                ),
                                               ),
-                                            ),
+                                          child: Icon(
+                                            p.playing
+                                                ? Icons.pause_rounded
+                                                : Icons.play_arrow_rounded,
+                                            key: ValueKey(p.playing),
+                                            color: c.onPrimary,
+                                            size: 40,
                                           ),
                                         ),
                                       ),
                                     ),
+                                  ),
+                                  round(
+                                    Icons.forward_10_rounded,
+                                    l.seekForward10,
+                                    () =>
+                                        pc.seekBy(const Duration(seconds: 10)),
+                                    box: 52,
+                                    iconSize: 30,
+                                  ),
+                                  round(
+                                    Icons.skip_next_rounded,
+                                    l.next,
+                                    pc.hasNext ? pc.next : null,
                                   ),
                                 ],
                               ),
-                            ),
+                            ],
                           ),
                         ),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  isolate(item.title),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: context.text.headlineSmall!.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                    height: 32 / 22,
-                                  ),
-                                ),
-                                if (stream)
-                                  Text(
-                                    item.artist ?? '',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: context.text.bodySmall!.copyWith(
-                                      fontSize: 13,
-                                    ),
-                                  )
-                                else
-                                  Text(
-                                    [
-                                      if (item.extension.isNotEmpty)
-                                        item.extension.toUpperCase(),
-                                      f.bytes(item.totalBytes),
-                                      if (when != null && when.isNotEmpty)
-                                        l.downloadedWhen(when),
-                                    ].join(' · '),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: context.text.bodySmall!.copyWith(
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: EqBars(playing: p.playing),
-                          ),
+                        if (stream) ...[
+                          const SizedBox(height: 14),
+                          ListenSaveButton(item: item),
                         ],
-                      ),
-                      const SizedBox(height: 20),
-                      // The timeline always runs left → right, like every media
-                      // player; the labels are LTR too (§9).
-                      Directionality(
-                        textDirection: TextDirection.ltr,
-                        child: Column(
+                        const SizedBox(height: 16),
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          spacing: 6,
+                          runSpacing: 6,
                           children: [
-                            _SeekBar(
-                              value: fraction,
-                              buffered: stream && dur.inMilliseconds > 0
-                                  ? p.bufferedPosition.inMilliseconds /
-                                        dur.inMilliseconds
-                                  : 0,
-                              enabled: dur > Duration.zero,
-                              label: l.positionOf(f.clock(pos), f.clock(dur)),
-                              onChanged: (v) => setState(() => _scrub = v),
-                              onDone: (v) {
-                                pc.seek(dur * v);
-                                setState(() => _scrub = null);
+                            PopupMenuButton<double>(
+                              tooltip: l.playerSpeed,
+                              initialValue: p.speed,
+                              onSelected: pc.setSpeed,
+                              itemBuilder: (_) => [
+                                for (final v in const [
+                                  0.75,
+                                  1.0,
+                                  1.25,
+                                  1.5,
+                                  1.75,
+                                  2.0,
+                                ])
+                                  PopupMenuItem(
+                                    value: v,
+                                    child: Text('${f.digits('$v')}×'),
+                                  ),
+                              ],
+                              child: IgnorePointer(
+                                child: chip(
+                                  icon: Icons.speed_rounded,
+                                  label: '${f.digits('${p.speed}')}×',
+                                  on: p.speed != 1.0,
+                                  onTap: () {},
+                                ),
+                              ),
+                            ),
+                            chip(
+                              icon: Icons.repeat_one_rounded,
+                              label: l.repeatOne,
+                              on: pc.repeatOne,
+                              onTap: pc.toggleRepeat,
+                            ),
+                            chip(
+                              icon: Icons.shuffle_rounded,
+                              label: l.shuffle,
+                              on: pc.shuffle,
+                              onTap: pc.toggleShuffle,
+                            ),
+                            PopupMenuButton<int>(
+                              tooltip: l.sleepTimer,
+                              onSelected: (m) => switch (m) {
+                                0 => pc.cancelSleep(),
+                                -1 => pc.setSleep(null, endOfTrack: true),
+                                _ => pc.setSleep(Duration(minutes: m)),
                               },
-                            ),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  f.clock(_scrub == null ? pos : dur * _scrub!),
-                                  style: context.text.bodySmall!.copyWith(
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                  ),
+                              itemBuilder: (_) => [
+                                PopupMenuItem(
+                                  value: 0,
+                                  child: Text(l.sleepOff),
                                 ),
-                                Text(
-                                  f.clock(dur),
-                                  style: context.text.bodySmall!.copyWith(
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
+                                for (final m in const [15, 30, 45, 60])
+                                  PopupMenuItem(
+                                    value: m,
+                                    child: Text(l.sleepMinutes(f.integer(m))),
                                   ),
+                                PopupMenuItem(
+                                  value: -1,
+                                  child: Text(l.sleepEndOfTrack),
                                 ),
                               ],
-                            ),
-                            const SizedBox(height: 12),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                round(
-                                  Icons.skip_previous_rounded,
-                                  l.previous,
-                                  pc.previous,
-                                ),
-                                round(
-                                  Icons.replay_10_rounded,
-                                  l.seekBack,
-                                  () => pc.seekBy(const Duration(seconds: -10)),
-                                  box: 52,
-                                  iconSize: 30,
-                                ),
-                                Tooltip(
-                                  message: l.playPause,
-                                  child: Pressable(
-                                    onTap: pc.toggle,
-                                    semanticLabel: l.playPause,
-                                    scale: 0.9,
-                                    child: Container(
-                                      width: 78,
-                                      height: 78,
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        gradient: const LinearGradient(
-                                          begin: Alignment(-0.4, -1),
-                                          end: Alignment(0.4, 1),
-                                          colors: [
-                                            Color(0xFF9BFBB2),
-                                            Color(0xFF4FD97A),
-                                          ],
-                                        ),
-                                        boxShadow: [
-                                          BoxShadow(
-                                            color: c.primary.withValues(
-                                              alpha: 0.35,
+                              child: IgnorePointer(
+                                child: chip(
+                                  icon: Icons.bedtime_rounded,
+                                  label: pc.sleepAt != null
+                                      ? l.sleepShort(
+                                          f.eta(
+                                            pc.sleepAt!.difference(
+                                              DateTime.now(),
                                             ),
-                                            blurRadius: 34,
-                                            offset: const Offset(0, 12),
                                           ),
-                                        ],
-                                      ),
-                                      child: AnimatedSwitcher(
-                                        duration: context.motion(Tok.short),
-                                        transitionBuilder: (child, a) =>
-                                            RotationTransition(
-                                              turns: Tween(
-                                                begin: 0.75,
-                                                end: 1.0,
-                                              ).animate(a),
-                                              child: ScaleTransition(
-                                                scale: a,
-                                                child: child,
-                                              ),
-                                            ),
-                                        child: Icon(
-                                          p.playing
-                                              ? Icons.pause_rounded
-                                              : Icons.play_arrow_rounded,
-                                          key: ValueKey(p.playing),
-                                          color: c.onPrimary,
-                                          size: 40,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
+                                        )
+                                      : pc.sleepAtEndOfTrack
+                                      ? l.sleepEndOfTrack
+                                      : l.sleepTimer,
+                                  on: sleeping,
+                                  onTap: () {},
                                 ),
-                                round(
-                                  Icons.forward_10_rounded,
-                                  l.seekForward10,
-                                  () => pc.seekBy(const Duration(seconds: 10)),
-                                  box: 52,
-                                  iconSize: 30,
-                                ),
-                                round(
-                                  Icons.skip_next_rounded,
-                                  l.next,
-                                  pc.hasNext ? pc.next : null,
-                                ),
-                              ],
+                              ),
                             ),
                           ],
                         ),
-                      ),
-                      if (stream) ...[
-                        const SizedBox(height: 14),
-                        SizedBox(
-                          height: 52,
-                          child: OutlinedButton.icon(
-                            style: OutlinedButton.styleFrom(
-                              backgroundColor: c.primary.withValues(
-                                alpha: 0.10,
-                              ),
-                              foregroundColor: c.primaryStrong,
-                              side: BorderSide(
-                                color: c.primary.withValues(alpha: 0.25),
-                              ),
-                              shape: const StadiumBorder(),
-                              textStyle: context.text.titleSmall!.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            icon: const Icon(Icons.download_rounded),
-                            label: Text(l.listenSaveAudio),
-                            onPressed: () => saveListened(
-                              context,
-                              ListenResult.fromItem(item),
-                            ),
+                        const SizedBox(height: 12),
+                        Text(
+                          l.playerFootnote(f.clock(pos)),
+                          textAlign: TextAlign.center,
+                          style: context.text.labelSmall!.copyWith(
+                            color: c.textMuted,
+                            fontWeight: FontWeight.w400,
+                            height: 1.5,
                           ),
                         ),
                       ],
-                      const SizedBox(height: 16),
-                      Wrap(
-                        alignment: WrapAlignment.center,
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          PopupMenuButton<double>(
-                            tooltip: l.playerSpeed,
-                            initialValue: p.speed,
-                            onSelected: pc.setSpeed,
-                            itemBuilder: (_) => [
-                              for (final v in const [
-                                0.75,
-                                1.0,
-                                1.25,
-                                1.5,
-                                1.75,
-                                2.0,
-                              ])
-                                PopupMenuItem(
-                                  value: v,
-                                  child: Text('${f.digits('$v')}×'),
-                                ),
-                            ],
-                            child: IgnorePointer(
-                              child: chip(
-                                icon: Icons.speed_rounded,
-                                label: '${f.digits('${p.speed}')}×',
-                                on: p.speed != 1.0,
-                                onTap: () {},
-                              ),
-                            ),
-                          ),
-                          chip(
-                            icon: Icons.repeat_one_rounded,
-                            label: l.repeatOne,
-                            on: pc.repeatOne,
-                            onTap: pc.toggleRepeat,
-                          ),
-                          chip(
-                            icon: Icons.shuffle_rounded,
-                            label: l.shuffle,
-                            on: pc.shuffle,
-                            onTap: pc.toggleShuffle,
-                          ),
-                          PopupMenuButton<int>(
-                            tooltip: l.sleepTimer,
-                            onSelected: (m) => switch (m) {
-                              0 => pc.cancelSleep(),
-                              -1 => pc.setSleep(null, endOfTrack: true),
-                              _ => pc.setSleep(Duration(minutes: m)),
-                            },
-                            itemBuilder: (_) => [
-                              PopupMenuItem(value: 0, child: Text(l.sleepOff)),
-                              for (final m in const [15, 30, 45, 60])
-                                PopupMenuItem(
-                                  value: m,
-                                  child: Text(l.sleepMinutes(f.integer(m))),
-                                ),
-                              PopupMenuItem(
-                                value: -1,
-                                child: Text(l.sleepEndOfTrack),
-                              ),
-                            ],
-                            child: IgnorePointer(
-                              child: chip(
-                                icon: Icons.bedtime_rounded,
-                                label: pc.sleepAt != null
-                                    ? l.sleepShort(
-                                        f.eta(
-                                          pc.sleepAt!.difference(
-                                            DateTime.now(),
-                                          ),
-                                        ),
-                                      )
-                                    : pc.sleepAtEndOfTrack
-                                    ? l.sleepEndOfTrack
-                                    : l.sleepTimer,
-                                on: sleeping,
-                                onTap: () {},
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        l.playerFootnote(f.clock(pos)),
-                        textAlign: TextAlign.center,
-                        style: context.text.labelSmall!.copyWith(
-                          color: c.textMuted,
-                          fontWeight: FontWeight.w400,
-                          height: 1.5,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -1109,6 +1092,55 @@ class _SeekBarState extends State<_SeekBar> {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+/// «استمع» on a phone: the player fills the screen and «التالي» waits
+/// under it, one scroll down (George). Library songs keep the fixed page.
+class _UpNextScroll extends StatelessWidget {
+  const _UpNextScroll({required this.enabled, required this.child});
+  final bool enabled;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!enabled) return child;
+    final c = context.colors;
+    final l = S.of(context);
+    return LayoutBuilder(
+      builder: (context, box) => SingleChildScrollView(
+        child: Column(
+          children: [
+            SizedBox(height: box.maxHeight - 28, child: child),
+            // A peek so the list below is found.
+            SizedBox(
+              height: 28,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    size: 18,
+                    color: c.textMuted,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    l.listenUpNext,
+                    style: context.text.labelMedium!.copyWith(
+                      color: c.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 8, 16, 24),
+              child: ListenSuggestions(inline: true),
+            ),
+          ],
+        ),
       ),
     );
   }

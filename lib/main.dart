@@ -28,11 +28,12 @@ import 'overlay/overlay.dart';
 import 'platform/desktop_bridge.dart';
 import 'platform/desktop_shell.dart';
 import 'platform/single_instance.dart';
+import 'platform/site_engine_desktop.dart';
 import 'platform/platform_bridge.dart';
 import 'player/player_controller.dart';
 
 /// Shown in the problem report.
-const appBuild = '0.4.2+15';
+const appBuild = '0.4.5+18';
 
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -41,6 +42,12 @@ Future<void> main(List<String> args) async {
   // Windows: one Shelf only. A second launch (or the browser extension's
   // `--add <link>`) hands its link to the open window and leaves.
   final launchLink = SingleInstance.linkFrom(args);
+  // The extension may send YouTube cookies for the bot check: keep them
+  // before handing over, the running Shelf reads the same file.
+  final cookies = SingleInstance.cookiesFrom(args);
+  if (Platform.isWindows && cookies != null) {
+    await DesktopSiteEngine.saveCookies(cookies);
+  }
   if (Platform.isWindows && await SingleInstance.forward(launchLink)) {
     exit(0);
   }

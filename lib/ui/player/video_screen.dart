@@ -71,6 +71,10 @@ class _VideoScreenState extends State<VideoScreen> {
     repo = context.services.repo;
     if (!_bridgeReady) {
       _bridgeReady = true;
+      // One sound at a time: a song still playing stops for the video
+      // (George, 0.4.2: «استمع» kept singing under the video).
+      final pc = context.services.player;
+      if (pc.player.playing) unawaited(pc.pause());
       bridge = context.services.bridge;
       bridge
           .currentBrightness()

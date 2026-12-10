@@ -58,30 +58,97 @@ class DesktopSiteEngine {
     return exe;
   }
 
-  Future<String> info(String url) async {
-    final r = await Process.run(
-      await _require(),
-      ['-J', '--no-playlist', '--no-warnings', url],
-      stdoutEncoding: _utf8,
-      environment: _env,
-      stderrEncoding: _utf8,
-    );
-    if (r.exitCode != 0) throw SiteEngineException(r.stderr as String);
-    return r.stdout as String;
+  // ---- YouTube's "confirm you're not a bot" (George, 0.4.2) -------------
+  //
+  // YouTube asks some networks to sign in. yt-dlp then needs the user's
+  // own YouTube cookies: a cookies.txt (sent by the browser extension, or
+  // picked in Settings) or, failing that, a browser it can read them from.
+
+  static Future<File> get _cookiesFile async => File(
+    p.join((await getApplicationSupportDirectory()).path, 'yt-cookies.txt'),
+  );
+  static Future<File> get _browserFile async => File(
+    p.join((await getApplicationSupportDirectory()).path, 'yt-browser.txt'),
+  );
+
+  /// Whether a cookies file is in use.
+  static Future<bool> hasCookies() async => (await _cookiesFile).exists();
+
+  /// Keeps [netscape] (cookies.txt text) for every later yt-dlp run.
+  static Future<void> saveCookies(String netscape) async {
+    if (!netscape.contains('youtube.com')) return;
+    final f = await _cookiesFile;
+    await f.parent.create(recursive: true);
+    final text = netscape.startsWith('# Netscape')
+        ? netscape
+        : '# Netscape HTTP Cookie File\n$netscape';
+    await f.writeAsString(text);
   }
 
-  /// YouTube search for the Listen tab.
-  Future<String> search(String query) async {
-    final r = await Process.run(
-      await _require(),
-      ['-J', '--flat-playlist', '--no-warnings', 'ytsearch20:$query'],
-      stdoutEncoding: _utf8,
-      environment: _env,
-      stderrEncoding: _utf8,
-    );
-    if (r.exitCode != 0) throw SiteEngineException(r.stderr as String);
-    return r.stdout as String;
+  static Future<void> useCookiesFrom(String path) async =>
+      saveCookies(await File(path).readAsString());
+
+  static Future<void> clearCookies() async {
+    for (final f in [await _cookiesFile, await _browserFile]) {
+      if (await f.exists()) await f.delete();
+    }
   }
+
+  Future<List<String>> _auth() async {
+    final f = await _cookiesFile;
+    if (await f.exists()) return ['--cookies', f.path];
+    final b = await _browserFile;
+    if (await b.exists()) {
+      final name = (await b.readAsString()).trim();
+      if (name.isNotEmpty) return ['--cookies-from-browser', name];
+    }
+    return const [];
+  }
+
+  static bool isBotCheck(String text) {
+    final t = text.toLowerCase();
+    return t.contains('not a bot') || t.contains('confirm you');
+  }
+
+  /// Runs yt-dlp; on the bot check with no cookies set, tries the browsers
+  /// yt-dlp can read and remembers the first that works.
+  Future<String> _json(List<String> args) async {
+    final exe = await _require();
+    Future<ProcessResult> run(List<String> extra) => Process.run(
+      exe,
+      ['--encoding', 'utf-8', ...extra, ...args],
+      stdoutEncoding: _utf8,
+      stderrEncoding: _utf8,
+      environment: _env,
+    );
+    final auth = await _auth();
+    var r = await run(auth);
+    if (r.exitCode == 0) return r.stdout as String;
+    final err = r.stderr as String;
+    if (auth.isEmpty && isBotCheck(err)) {
+      for (final browser in const ['firefox', 'edge', 'chrome', 'brave']) {
+        r = await run(['--cookies-from-browser', browser]);
+        if (r.exitCode == 0) {
+          final b = await _browserFile;
+          await b.parent.create(recursive: true);
+          await b.writeAsString(browser);
+          return r.stdout as String;
+        }
+      }
+    }
+    throw SiteEngineException(err);
+  }
+
+  Future<String> info(String url) =>
+      _json(['-J', '--no-playlist', '--no-warnings', url]);
+
+  /// YouTube search for the Listen tab.
+  Future<String> search(String query, {int count = 20}) => _json([
+    '-J',
+    '--flat-playlist',
+    '--no-warnings',
+    'ytsearch$count:$query',
+  ]);
 
   Future<String> download({
     required int id,
@@ -95,6 +162,9 @@ class DesktopSiteEngine {
     final ff = await ffmpeg();
     final extract = format.startsWith('x:');
     final args = [
+      '--encoding',
+      'utf-8',
+      ...await _auth(),
       '-f',
       extract ? format.substring(2) : format,
       '-o',
