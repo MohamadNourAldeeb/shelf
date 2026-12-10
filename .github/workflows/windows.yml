@@ -22,6 +22,9 @@ jobs:
         run: flutter pub get
 
       - name: Build
+        env:
+          # Belt and braces for plugins that use <experimental/coroutine>.
+          CL: /D_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS
         run: flutter build windows --release
 
       - name: Upload
