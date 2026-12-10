@@ -74,6 +74,21 @@ object SiteEngine {
                 call.argument<String>("referer")?.let { req.addOption("--referer", it) }
                 YoutubeDL.getInstance().execute(req, null, null).out
             }
+            "siteSearch" -> run(result) {
+                // The Listen tab (0.4.1): NewPipe answers fast; yt-dlp if it can't.
+                val query = call.argument<String>("query")!!
+                try {
+                    return@run FastEngine.search(query)
+                } catch (e: Throwable) {
+                    lastFastError = e.toString()
+                }
+                ensureInit(context)
+                val req = YoutubeDLRequest("ytsearch20:$query")
+                    .addOption("-J")
+                    .addOption("--flat-playlist")
+                    .common(context)
+                YoutubeDL.getInstance().execute(req, null, null).out
+            }
             "siteDownload" -> run(result) {
                 val id = call.argument<Int>("id")!!
                 val dir = File(call.argument<String>("dir")!!).apply { mkdirs() }

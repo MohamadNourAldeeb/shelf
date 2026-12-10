@@ -361,8 +361,13 @@ object ShelfBridge {
         val cm = app.getSystemService(ClipboardManager::class.java)
         val desc = cm.primaryClipDescription ?: return mapOf("hasUrl" to false)
         val looksLikeText = desc.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN)
-        val urlScore = desc.getConfidenceScore(android.view.textclassifier.TextClassifier.TYPE_URL)
-        val hasUrl = looksLikeText && (urlScore > 0.5f || desc.classificationStatus != ClipDescription.CLASSIFICATION_COMPLETE)
+        // getConfidenceScore throws until classification is complete
+        // (crash report 0.3.7): only ask once it is.
+        val complete = desc.classificationStatus == ClipDescription.CLASSIFICATION_COMPLETE
+        val urlScore = if (complete) {
+            try { desc.getConfidenceScore(android.view.textclassifier.TextClassifier.TYPE_URL) } catch (_: Exception) { 1f }
+        } else 1f
+        val hasUrl = looksLikeText && urlScore > 0.5f
         return mapOf("hasUrl" to hasUrl, "clipId" to desc.timestamp.toString())
     }
 

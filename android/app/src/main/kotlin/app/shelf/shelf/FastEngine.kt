@@ -150,6 +150,36 @@ object FastEngine {
         }.toString()
     }
 
+    /**
+     * YouTube search for the Listen tab: up to 20 videos, as
+     * `{"shelf_search":[{id,title,channel,duration,url}]}`.
+     */
+    fun search(query: String): String {
+        ensureInit()
+        val service = org.schabi.newpipe.extractor.ServiceList.YouTube
+        val handler = service.searchQHFactory.fromQuery(query, listOf("videos"), "")
+        val info = org.schabi.newpipe.extractor.search.SearchInfo.getInfo(service, handler)
+        val out = JSONArray()
+        for (item in info.relatedItems) {
+            if (item !is org.schabi.newpipe.extractor.stream.StreamInfoItem) continue
+            val url = item.url ?: continue
+            val id = Regex("[?&]v=([\\w-]{11})").find(url)?.groupValues?.get(1)
+                ?: Regex("youtu\\.be/([\\w-]{11})").find(url)?.groupValues?.get(1)
+                ?: Regex("/shorts/([\\w-]{11})").find(url)?.groupValues?.get(1)
+                ?: continue
+            out.put(JSONObject().apply {
+                put("id", id)
+                put("title", item.name ?: "")
+                put("channel", item.uploaderName ?: "")
+                put("duration", item.duration)
+                put("url", "https://www.youtube.com/watch?v=$id")
+            })
+            if (out.length() >= 20) break
+        }
+        if (out.length() == 0) throw IOException("NewPipe: no results")
+        return JSONObject().apply { put("shelf_search", out) }.toString()
+    }
+
     fun isFast(json: String) = json.contains("\"$MARK\"")
 
     fun cancel(id: Int) {
