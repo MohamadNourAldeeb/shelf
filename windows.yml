@@ -1,0 +1,43 @@
+name: Build Windows
+
+# Runs only when started by hand from the Actions tab (no build on every push).
+on:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Enable Windows desktop
+        run: flutter config --enable-windows-desktop
+
+      - name: Get packages
+        run: flutter pub get
+
+      - name: Build
+        env:
+          # Belt and braces for plugins that use <experimental/coroutine>.
+          CL: /D_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS
+        run: flutter build windows --release
+
+      - name: Build browser bridge
+        shell: pwsh
+        run: |
+          $out = "build/windows/x64/runner/Release"
+          Copy-Item windows/bridge/shelf_bridge.dart "$env:RUNNER_TEMP/shelf_bridge.dart"
+          dart compile exe "$env:RUNNER_TEMP/shelf_bridge.dart" -o "$out/shelf_bridge.exe"
+          Copy-Item windows/bridge/*.ps1 $out/
+
+      - name: Upload
+        uses: actions/upload-artifact@v5
+        with:
+          name: shelf-windows
+          path: build/windows/x64/runner/Release/
+          retention-days: 14
