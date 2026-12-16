@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hadith_label">Hadith of the day</string>
+    <string name="hadith_description">A short authentic hadith from Sahih al-Bukhari each day, offline.</string>
+    <string name="hadith_title">Hadith of the day</string>
+    <string name="hadith_source">Sahih al-Bukhari %1$s</string>
+    <string name="hadith_copy">Copy</string>
+    <string name="hadith_share">Share</string>
+    <string name="hadith_another">Another hadith</string>
+    <string name="hadith_copied">Hadith copied</string>
+</resources>

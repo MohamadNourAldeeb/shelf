@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Download notification (expanded list of several downloads). -->
+<resources>
+    <color name="notif_progress">#1E9E4A</color>
+    <color name="notif_paused">#B7791F</color>
+    <color name="notif_track">#26888888</color>
+</resources>

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_player_label">يُشغَّل الآن</string>
+    <string name="widget_player_description">غلاف المقطع الذي يُشغَّل الآن، مع التشغيل والإيقاف والتالي.</string>
+    <string name="widget_downloads_label">التنزيلات</string>
+    <string name="widget_downloads_description">ما يُنزَّل الآن ونسبة تقدّمه، مع الإيقاف والاستئناف.</string>
+    <string name="widget_now_playing">يُشغَّل الآن</string>
+    <string name="widget_nothing_playing">لا شيء يُشغَّل الآن</string>
+    <string name="widget_nothing_playing_hint">المس لفتح رفّ</string>
+    <string name="widget_play">تشغيل</string>
+    <string name="widget_pause">إيقاف مؤقت</string>
+    <string name="widget_next">التالي</string>
+    <string name="widget_resume">استئناف</string>
+    <string name="widget_downloads">التنزيلات</string>
+    <string name="widget_in_queue">· %1$s في القائمة</string>
+    <string name="widget_downloading">يُنزَّل</string>
+    <string name="widget_paused">متوقف مؤقتًا</string>
+    <string name="widget_queued">في الانتظار</string>
+    <string name="widget_waiting">بانتظار الشبكة</string>
+    <string name="widget_no_downloads">لا تنزيلات الآن</string>
+    <string name="widget_no_downloads_hint">المس لإضافة رابط جديد</string>
+</resources>

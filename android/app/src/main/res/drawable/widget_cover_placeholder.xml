@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- No cover: the brand's green with the shelf mark. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient android:type="radial" android:centerX="0.5" android:centerY="0" android:gradientRadius="160dp"
+                android:startColor="#FF17301F" android:centerColor="#FF0D1A11" android:endColor="#FF070907" />
+            <corners android:radius="18dp" />
+            <size android:width="120dp" android:height="120dp" />
+        </shape>
+    </item>
+    <item android:width="44dp" android:height="44dp" android:gravity="center" android:drawable="@drawable/widget_mark" />
+</layer-list>

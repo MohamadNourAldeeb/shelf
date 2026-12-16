@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home-screen widgets, dark (tokens.dart dark). -->
+<resources>
+    <color name="widget_bg">#EE111312</color>
+    <color name="widget_stroke">#FF232826</color>
+    <color name="widget_text">#FFF2F5F3</color>
+    <color name="widget_muted">#FFA3ADA7</color>
+    <color name="widget_track">#FF232826</color>
+    <color name="widget_progress">#FF7CF599</color>
+    <color name="widget_progress_end">#FF5AE0C8</color>
+    <color name="widget_wait">#FFFBBF24</color>
+    <color name="widget_wait_tint">#1FFBBF24</color>
+    <color name="widget_brand">#FF7CF599</color>
+    <color name="widget_btn">#FF181B19</color>
+    <color name="widget_btn_stroke">#FF2A2E2C</color>
+    <color name="widget_thumb">#26D3B4FF</color>
+    <color name="widget_thumb_icon">#FFB88BFF</color>
+    <color name="widget_primary_top">#FF9AF8B2</color>
+    <color name="widget_primary_bottom">#FF5EE07F</color>
+    <color name="widget_on_primary">#FF0A0A0A</color>
+</resources>

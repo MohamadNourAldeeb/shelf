@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hadith_label">حديث اليوم</string>
+    <string name="hadith_description">حديث قصير صحيح كل يوم من صحيح البخاري، دون إنترنت.</string>
+    <string name="hadith_title">حديث اليوم</string>
+    <string name="hadith_source">صحيح البخاري %1$s</string>
+    <string name="hadith_copy">نسخ</string>
+    <string name="hadith_share">مشاركة</string>
+    <string name="hadith_another">حديث آخر</string>
+    <string name="hadith_copied">نُسخ الحديث</string>
+</resources>

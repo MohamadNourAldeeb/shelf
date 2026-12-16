@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home-screen widgets, light (tokens.dart light). Night values in values-night. -->
+<resources>
+    <color name="widget_bg">#F2FFFFFF</color>
+    <color name="widget_stroke">#FFDFE6E1</color>
+    <color name="widget_text">#FF0E1411</color>
+    <color name="widget_muted">#FF5B6660</color>
+    <color name="widget_track">#FFE3EAE6</color>
+    <color name="widget_progress">#FF11823F</color>
+    <color name="widget_progress_end">#FF11823F</color>
+    <color name="widget_wait">#FF9A5B00</color>
+    <color name="widget_wait_tint">#FFFFF1D6</color>
+    <color name="widget_brand">#FF0E7438</color>
+    <color name="widget_btn">#FFF3F6F4</color>
+    <color name="widget_btn_stroke">#FFDFE6E1</color>
+    <color name="widget_thumb">#FFEDE4FB</color>
+    <color name="widget_thumb_icon">#FF7340C8</color>
+    <color name="widget_primary_top">#FF9AF8B2</color>
+    <color name="widget_primary_bottom">#FF5EE07F</color>
+    <color name="widget_on_primary">#FF0A0A0A</color>
+</resources>
