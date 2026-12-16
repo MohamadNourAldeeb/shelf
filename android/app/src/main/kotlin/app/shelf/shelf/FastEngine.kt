@@ -24,6 +24,7 @@ import org.schabi.newpipe.extractor.downloader.Downloader
 import org.schabi.newpipe.extractor.downloader.Request
 import org.schabi.newpipe.extractor.downloader.Response
 import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
+import org.schabi.newpipe.extractor.stream.AudioTrackType
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.StreamInfo
 
@@ -116,6 +117,16 @@ object FastEngine {
                 put("acodec", a.codec ?: ext)
                 put("abr", kbps)
                 put("tbr", kbps)
+                // Videos with several sound tracks (YouTube's auto-dubbing):
+                // mark the original so it wins over a dubbed one. Same scale
+                // as yt-dlp's language_preference.
+                put("language_preference", when (a.audioTrackType) {
+                    AudioTrackType.ORIGINAL -> 10
+                    null -> 5
+                    AudioTrackType.DESCRIPTIVE -> -10
+                    else -> -1
+                })
+                a.audioLocale?.toLanguageTag()?.let { put("language", it) }
             })
         }
         for ((list, muxed) in listOf(info.videoOnlyStreams to false, info.videoStreams to true)) {
@@ -142,6 +153,8 @@ object FastEngine {
             put("title", info.name)
             put("duration", info.duration)
             put("uploader", info.uploaderName ?: "")
+            // «تنزيل فيديوهات القناة» from the player (0.5.7).
+            info.uploaderUrl?.let { put("channel_url", it) }
             put("webpage_url", url)
             put("thumbnail", "https://i.ytimg.com/vi/${info.id}/hqdefault.jpg")
             put("extractor", "youtube")
@@ -176,6 +189,11 @@ object FastEngine {
             put("channel", item.uploaderName ?: "")
             put("duration", item.duration)
             put("url", "https://www.youtube.com/watch?v=$id")
+            // «شاهد من يوتيوب» shows views and age under each result.
+            if (item.viewCount >= 0) put("view_count", item.viewCount)
+            try {
+                item.uploadDate?.offsetDateTime()?.toEpochSecond()?.let { put("timestamp", it) }
+            } catch (_: Throwable) {}
         }
     }
 
@@ -198,6 +216,47 @@ object FastEngine {
             put("shelf_search", out)
             pageToJson(info.nextPage)?.let { put("shelf_next", it) }
         }.toString()
+    }
+
+    /**
+     * Playlists or channels for «تنزيل قائمة أو قناة» (0.5.7), as
+     * `{"entries":[{_type,title,url,channel,playlist_count,channel_follower_count,thumbnail}]}`,
+     * the shape yt-dlp gives for a search page.
+     */
+    fun searchLists(query: String, channels: Boolean): String {
+        ensureInit()
+        val service = org.schabi.newpipe.extractor.ServiceList.YouTube
+        val filter = if (channels) "channels" else "playlists"
+        val handler = service.searchQHFactory.fromQuery(query, listOf(filter), "")
+        val info = org.schabi.newpipe.extractor.search.SearchInfo.getInfo(service, handler)
+        val out = JSONArray()
+        for (item in info.relatedItems) {
+            val e = JSONObject()
+            when (item) {
+                is org.schabi.newpipe.extractor.playlist.PlaylistInfoItem -> {
+                    e.put("_type", "playlist")
+                    e.put("channel", item.uploaderName ?: "")
+                    if (item.streamCount >= 0) e.put("playlist_count", item.streamCount)
+                }
+                is org.schabi.newpipe.extractor.channel.ChannelInfoItem -> {
+                    e.put("_type", "channel")
+                    if (item.subscriberCount >= 0) e.put("channel_follower_count", item.subscriberCount)
+                    if (item.streamCount >= 0) e.put("playlist_count", item.streamCount)
+                }
+                else -> continue
+            }
+            e.put("title", item.name ?: "")
+            e.put("url", item.url ?: continue)
+            try {
+                item.thumbnails.maxByOrNull { it.width }?.url?.let {
+                    e.put("thumbnail", if (it.startsWith("//")) "https:$it" else it)
+                }
+            } catch (_: Throwable) {}
+            out.put(e)
+            if (out.length() >= 20) break
+        }
+        if (out.length() == 0) throw IOException("NewPipe: no results")
+        return JSONObject().put("entries", out).toString()
     }
 
     /** The next 20 or so for the Listen tab's endless list (0.4.5). */
@@ -263,7 +322,8 @@ object FastEngine {
         val list = (0 until all.length()).map { all.getJSONObject(it) }
         fun isVideo(f: JSONObject) = f.optString("vcodec", "none") != "none"
         fun isAudio(f: JSONObject) = f.optString("acodec", "none") != "none"
-        val audio = list.filter { isAudio(it) && !isVideo(it) && it.optString("ext") == "m4a" }.maxByOrNull { it.optInt("abr") }
+        val audio = list.filter { isAudio(it) && !isVideo(it) && it.optString("ext") == "m4a" }
+            .maxWithOrNull(compareBy({ it.optInt("language_preference", 0) }, { it.optInt("abr") }))
         val selector = format.removePrefix("x:")
         if (format.startsWith("x:") || selector.startsWith("ba")) {
             return audio?.let { Pick(null, it) }
@@ -373,7 +433,10 @@ object FastEngine {
         val state = File(file.path + ".temp")
         val finished = ConcurrentHashMap.newKeySet<Int>()
         if (file.exists() && file.length() == size && state.exists()) {
-            val saved = state.readText().trim().split('\n')
+            // Only whole lines: a crash can cut the last one ("12" of "123"),
+            // which would mark the wrong chunk as finished.
+            val text = state.readText()
+            val saved = text.substring(0, text.lastIndexOf('\n') + 1).split('\n').filter { it.isNotEmpty() }
             if (saved.firstOrNull() == size.toString()) saved.drop(1).mapNotNullTo(finished) { it.toIntOrNull()?.takeIf { n -> n in 0 until count } }
         }
         if (finished.isEmpty()) {
@@ -432,6 +495,10 @@ object FastEngine {
                                     Thread.sleep(500L * attempt)
                                 }
                             }
+                            // Force the chunk to storage before listing it as
+                            // finished: after a power cut or reboot the list
+                            // must never name bytes that only reached the cache.
+                            raf.fd.sync()
                             finished.add(i)
                             synchronized(state) { state.appendText("$i\n") }
                         }

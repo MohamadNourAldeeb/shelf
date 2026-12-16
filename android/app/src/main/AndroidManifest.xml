@@ -12,6 +12,13 @@
     <!-- FR-5b bubble, only when the user turns it on. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- 0.5 scheduled downloads: start on the minute (asked once, inexact
+         without it) and set the alarm again after a reboot. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- 0.5.8 «أغاني على جهازك»: read (never write) the songs already on the phone. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
 
     <application
         android:label="رف"
@@ -26,6 +33,8 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:supportsPictureInPicture="true"
+            android:resizeableActivity="true"
             android:launchMode="singleTop"
             android:taskAffinity=""
             android:theme="@style/LaunchTheme"
@@ -117,9 +126,64 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
+        <!-- 0.5 scheduled downloads (Wake.kt). -->
+        <receiver
+            android:name=".WakeReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+        <service
+            android:name=".WakeJobService"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <receiver
             android:name=".NotificationActionReceiver"
             android:exported="false" />
+
+        <!-- Home-screen widgets (ShelfWidgets.kt): «يُشغَّل الآن» and «التنزيلات». -->
+        <receiver
+            android:name=".PlayerWidget"
+            android:exported="false"
+            android:label="@string/widget_player_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_player_info" />
+        </receiver>
+        <receiver
+            android:name=".DownloadsWidget"
+            android:exported="false"
+            android:label="@string/widget_downloads_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_downloads_info" />
+        </receiver>
+        <!-- «حديث اليوم» (HadithWidget.kt): offline, one Bukhari hadith a day. Settings can turn it off. -->
+        <receiver
+            android:name=".HadithWidget"
+            android:exported="false"
+            android:label="@string/hadith_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_hadith_info" />
+        </receiver>
+        <activity
+            android:name=".HadithActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="false"
+            android:taskAffinity="app.shelf.hadith"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <!-- audio_service: background playback + media notification -->
         <service

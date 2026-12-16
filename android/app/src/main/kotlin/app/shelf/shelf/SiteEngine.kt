@@ -77,6 +77,38 @@ object SiteEngine {
                 call.argument<String>("referer")?.let { req.addOption("--referer", it) }
                 YoutubeDL.getInstance().execute(req, null, null).out
             }
+            "sitePlaylist" -> run(result) {
+                // A playlist or channel (0.5): the entries only, no formats,
+                // so 50 videos list in seconds.
+                ensureInit(context)
+                val req = YoutubeDLRequest(call.argument<String>("url")!!)
+                    .addOption("-J")
+                    .addOption("--flat-playlist")
+                    .common(context)
+                call.argument<Int>("limit")?.let { req.addOption("--playlist-end", it) }
+                if (call.argument<Boolean>("dates") == true) {
+                    req.addOption("--extractor-args", "youtubetab:approximate_date")
+                }
+                YoutubeDL.getInstance().execute(req, null, null).out
+            }
+            "siteListSearch" -> run(result) {
+                // «تنزيل قائمة أو قناة» (0.5.7): NewPipe first, else yt-dlp
+                // reading YouTube's results page with the same filter.
+                val query = call.argument<String>("query")!!
+                val channels = call.argument<Boolean>("channels") ?: false
+                try {
+                    return@run FastEngine.searchLists(query, channels)
+                } catch (e: Throwable) {
+                    lastFastError = e.toString()
+                }
+                ensureInit(context)
+                val req = YoutubeDLRequest(call.argument<String>("fallbackUrl")!!)
+                    .addOption("-J")
+                    .addOption("--flat-playlist")
+                    .addOption("--playlist-end", 20)
+                    .common(context)
+                YoutubeDL.getInstance().execute(req, null, null).out
+            }
             "siteSearch" -> run(result) {
                 // The Listen tab (0.4.1): NewPipe answers fast; yt-dlp if it can't.
                 // 0.4.5: "next" (NewPipe's page) or "count" (yt-dlp) for more.
@@ -117,9 +149,16 @@ object SiteEngine {
                     val sources = if (wasFast) listOf<() -> String>({ saved!! }, { FastEngine.info(url) })
                         else if (saved == null) listOf<() -> String>({ FastEngine.info(url) })
                         else emptyList()
-                    for (source in sources) {
+                    for ((n, source) in sources.withIndex()) {
                         try {
-                            val out = FastEngine.download(id, JSONObject(source()), format, dir) { percent, eta ->
+                            val answer = source()
+                            // A fresh read replaces the saved answer, so the
+                            // next resume starts from links that still work
+                            // (stream links expire after a few hours and are
+                            // tied to the network's address).
+                            val fresh = n > 0 || saved == null
+                            if (fresh) try { File(dir, "info.json").writeText(answer) } catch (_: Exception) {}
+                            val out = FastEngine.download(id, JSONObject(answer), format, dir) { percent, eta ->
                                 main.post { progress(mapOf("id" to id, "progress" to percent, "eta" to eta)) }
                             }
                             if (out != null) return@run out.absolutePath
@@ -138,7 +177,10 @@ object SiteEngine {
                     else YoutubeDLRequest(url))
                     .addOption("-f", if (extract) format.substring(2) else format)
                     .addOption("-N", 4)
-                    .addOption("-o", File(dir, "%(id)s.%(ext)s").absolutePath)
+                    // The format is part of the name: if a fresh page read picks
+                    // another format, --continue must not append its bytes to
+                    // the old format's .part file.
+                    .addOption("-o", File(dir, "%(id)s.%(format_id)s.%(ext)s").absolutePath)
                     .addOption("--no-playlist")
                     .addOption("--no-mtime")
                     .addOption("--continue")

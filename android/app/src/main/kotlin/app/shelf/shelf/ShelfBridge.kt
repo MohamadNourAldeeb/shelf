@@ -71,6 +71,39 @@ object ShelfBridge {
             override fun onCancel(arguments: Any?) = stopNetwork()
         })
         Notifications.ensureChannels(app)
+        // «تحويل وقص» (0.4.6): its own channel, "app.shelf/media".
+        MediaTool.attach(messenger, app)
+        watchPower()
+    }
+
+    // ---- scheduled downloads (0.5) --------------------------------------
+
+    private var powerReceiver: android.content.BroadcastReceiver? = null
+
+    /** Charger plugged or unplugged: tell Dart (scheduled downloads). */
+    private fun watchPower() {
+        if (powerReceiver != null) return
+        val r = object : android.content.BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                val on = intent.action == Intent.ACTION_POWER_CONNECTED
+                main.post { channel?.safeInvoke("charging", on) }
+            }
+        }
+        val filter = android.content.IntentFilter().apply {
+            addAction(Intent.ACTION_POWER_CONNECTED)
+            addAction(Intent.ACTION_POWER_DISCONNECTED)
+        }
+        ContextCompat.registerReceiver(app, r, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        powerReceiver = r
+    }
+
+    private fun isCharging(): Boolean =
+        app.getSystemService(android.os.BatteryManager::class.java)?.isCharging == true
+
+    /** An alarm or job fired for scheduled downloads (Wake.kt). */
+    fun wakeForSchedule(context: Context) {
+        ensureMainEngine(context)
+        main.post { channel?.safeInvoke("queueChanged", null) }
     }
 
     /** Starts the cached main engine (running main()) if it isn't running. */
@@ -133,6 +166,9 @@ object ShelfBridge {
         else channel?.safeInvoke("sharedText", text)
     }
 
+    /** Whether the main engine runs, so Dart hears widget buttons. */
+    fun hasEngine() = channel != null
+
     /** Notification button pressed (from NotificationActionReceiver). */
     fun onNotificationAction(action: String, id: Int?) {
         main.post { channel?.safeInvoke("notificationAction", mapOf("action" to action, "id" to id)) }
@@ -146,6 +182,9 @@ object ShelfBridge {
         try {
             when (call.method) {
                 "takeInitialSharedText" -> result.ok(initialShared.also { initialShared = null })
+                "deviceAudioAllowed" -> result.ok(DeviceMusic.allowed(app))
+                "requestDeviceAudio" -> DeviceMusic.request(activity.get(), app, result)
+                "deviceSongs" -> DeviceMusic.songs(app, result)
                 "publish" -> background(result) {
                     publish(call.argument("path")!!, call.argument("name")!!, call.argument("mime")!!, call.argument("kind")!!, call.argument("root"), call.argument("platform"))
                 }
@@ -156,6 +195,7 @@ object ShelfBridge {
                     app.contentResolver.update(Uri.parse(call.argument("uri")), values, null, null); null
                 }
                 "open" -> result.ok(open(Uri.parse(call.argument("uri")), call.argument("mime") ?: "*/*"))
+                "shareText" -> { shareText(call.argument<String>("text")!!); result.ok(null) }
                 "share" -> { share(call.argument<List<String>>("uris")!!, call.argument<List<String>>("mimes")!!); result.ok(null) }
                 "freeBytes" -> result.ok(StatFs(Environment.getExternalStorageDirectory().path).availableBytes)
                 "duration" -> background(result) { duration(Uri.parse(call.argument("uri"))) }
@@ -163,8 +203,17 @@ object ShelfBridge {
                     AudioCopy.extract(app, Uri.parse(call.argument<String>("uri")!!), call.argument<String>("out")!!)
                 }
                 "network" -> result.ok(currentNetwork())
+                "isCharging" -> result.ok(isCharging())
+                "scheduleWake" -> {
+                    Wake.schedule(app, call.argument<Number>("at")?.toLong(), call.argument("charging") ?: false, call.argument("unmetered") ?: false, call.argument("resume") ?: false)
+                    result.ok(null)
+                }
+                "canScheduleExact" -> result.ok(Wake.canExact(app))
+                "requestExactAlarm" -> { Wake.requestExact(activity.get() ?: app); result.ok(null) }
                 "clipboardHint" -> result.ok(clipboardHint())
                 "arabicDigits" -> result.ok(arabicDigits(call.argument("lang") ?: "ar"))
+                "setHadithWidget" -> { Hadith.setEnabled(app, call.arguments as? Boolean ?: true); result.ok(null) }
+                "nowPlaying" -> { ShelfWidgets.onNowPlaying(app, call.arguments as? Map<*, *>); result.ok(null) }
                 "updateActive" -> { DownloadService.update(app, call.argument("items")!!, call.argument("strings")!!); result.ok(null) }
                 "notifyCompleted" -> { Notifications.completed(app, call.arguments as Map<*, *>); result.ok(null) }
                 "notifyFailed" -> { Notifications.failed(app, call.arguments as Map<*, *>); result.ok(null) }
@@ -207,6 +256,19 @@ object ShelfBridge {
                     result.ok(null)
                 }
                 "requestAddTile" -> { ShelfTileService.requestAdd(app); result.ok(null) }
+                // The in-app browser's ad blocker (AdBlock.kt).
+                "adBlockAttach" -> {
+                    val engine = mainEngine
+                    if (engine != null) AdBlock.attach(engine, (call.argument<Number>("id")!!).toLong(), app)
+                    result.ok(null)
+                }
+                // The in-app browser's cookies and user agent, so a caught
+                // link is downloaded / played the way the page asked for it.
+                "browserCookies" -> result.ok(android.webkit.CookieManager.getInstance().getCookie(call.argument<String>("url")))
+                "browserUserAgent" -> result.ok(android.webkit.WebSettings.getDefaultUserAgent(app))
+                "adBlockSet" -> { AdBlock.enabled = call.argument<Boolean>("on") ?: true; result.ok(null) }
+                "adBlockCount" -> result.ok(AdBlock.count((call.argument<Number>("id")!!).toLong()))
+                "adBlockForget" -> { AdBlock.forget((call.argument<Number>("id")!!).toLong()); result.ok(null) }
                 else -> result.notImplemented()
             }
         } catch (e: Exception) {
@@ -244,7 +306,9 @@ object ShelfBridge {
     // every kind share a folder): Download/<root>/Videos/YouTube, .../Audio/YouTube.
     private fun publish(path: String, name: String, mime: String, kind: String, root: String?, platform: String?): String {
         val volume = MediaStore.VOLUME_EXTERNAL_PRIMARY
-        val sub = if ((kind == "video" || kind == "audio") && !platform.isNullOrBlank()) "/" + safeFolder(platform) else ""
+        // "YouTube/<playlist>" (0.5): one safe folder per part.
+        val sub = if ((kind == "video" || kind == "audio") && !platform.isNullOrBlank())
+            platform.split('/').filter { it.isNotBlank() }.joinToString("") { "/" + safeFolder(it) } else ""
         val (collection, folder) = if (!root.isNullOrBlank()) {
             val kindFolder = when (kind) { "audio" -> "Audio"; "image" -> "Images"; "file" -> "Files"; else -> "Videos" }
             val rootPath = root.split('/').filter { it.isNotBlank() }.joinToString("/") { safeFolder(it) }
@@ -308,6 +372,15 @@ object ShelfBridge {
         }
     }
 
+    private fun shareText(text: String) {
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        val chooser = Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        (activity.get() ?: app).startActivity(chooser)
+    }
+
     private fun share(uris: List<String>, mimes: List<String>) {
         val parsed = ArrayList(uris.map(Uri::parse))
         val type = mimes.distinct().singleOrNull() ?: "*/*"
@@ -321,28 +394,51 @@ object ShelfBridge {
 
     // ---- network (FR-25, NFR-4) -----------------------------------------
 
-    private fun currentNetwork(): Map<String, Boolean> {
+    private fun currentNetwork(): Map<String, Any> {
         val cm = app.getSystemService(ConnectivityManager::class.java)
         val caps = cm.getNetworkCapabilities(cm.activeNetwork)
         return statusOf(caps)
     }
 
     /** "Wi-Fi only" means unmetered, so a phone hotspot counts as metered. */
-    private fun statusOf(caps: NetworkCapabilities?): Map<String, Boolean> {
+    private fun statusOf(caps: NetworkCapabilities?): Map<String, Any> {
         val online = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true ||
             caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
         val metered = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) != true
-        return mapOf("online" to online, "metered" to metered)
+        // Data saver (0.5): mobile data, and Android's speed estimate.
+        val cellular = caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
+        val kbps = caps?.linkDownstreamBandwidthKbps ?: 0
+        val out = mutableMapOf<String, Any>("online" to online, "metered" to metered, "cellular" to cellular)
+        if (kbps > 0) out["kbps"] = kbps
+        return out
+    }
+
+    /** The estimate moves all the time: only "weak or not" changes are sent. */
+    private var lastSent: Map<String, Any>? = null
+    private fun sameBucket(a: Map<String, Any>?, b: Map<String, Any>): Boolean {
+        if (a == null) return false
+        fun weak(m: Map<String, Any>) = ((m["kbps"] as? Int) ?: Int.MAX_VALUE) < 1500
+        return a["online"] == b["online"] && a["metered"] == b["metered"] &&
+            a["cellular"] == b["cellular"] && weak(a) == weak(b)
     }
 
     private fun startNetwork(events: EventChannel.EventSink) {
         val cm = app.getSystemService(ConnectivityManager::class.java)
         val cb = object : ConnectivityManager.NetworkCallback() {
             override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
-                main.post { try { events.success(statusOf(caps)) } catch (_: Throwable) {} }
+                val status = statusOf(caps)
+                main.post {
+                    if (sameBucket(lastSent, status)) return@post
+                    lastSent = status
+                    try { events.success(status) } catch (_: Throwable) {}
+                }
             }
             override fun onLost(network: Network) {
-                main.post { try { events.success(currentNetwork()) } catch (_: Throwable) {} }
+                main.post {
+                    val status = currentNetwork()
+                    lastSent = status
+                    try { events.success(status) } catch (_: Throwable) {}
+                }
             }
         }
         networkCallback = cb

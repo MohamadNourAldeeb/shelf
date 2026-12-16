@@ -113,6 +113,7 @@ class DownloadService : Service() {
                 (r["total"] as? Number)?.let { total += it.toLong(); done += (r["downloaded"] as? Number)?.toLong() ?: 0L }
             }
             BubbleService.setProgress(if (anyActive && total > 0) done.toFloat() / total else if (anyActive) 0f else -1f)
+            ShelfWidgets.onDownloads(context, lastItems)
 
             if (anyActive) {
                 pendingStop = false

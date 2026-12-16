@@ -1,6 +1,7 @@
 package app.shelf.shelf
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
 import com.ryanheise.audioservice.AudioServiceFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -17,9 +18,18 @@ import io.flutter.embedding.engine.FlutterEngine
  */
 class MainActivity : AudioServiceFragmentActivity() {
 
+    /** Picture in picture for the video players (Pip.kt). */
+    private val pip by lazy { Pip(this) }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         ShelfBridge.attach(flutterEngine, this)
+        pip.attach(flutterEngine)
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        pip.onModeChanged(isInPictureInPictureMode)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -34,7 +44,16 @@ class MainActivity : AudioServiceFragmentActivity() {
         handleIntent(intent, initial = false)
     }
 
+    /** «أغاني على جهازك»: the answer to the music permission (DeviceMusic.kt). */
+    @Deprecated("Activity result API is not used for this one permission")
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        @Suppress("DEPRECATION")
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        DeviceMusic.onPermissionResult(requestCode, grantResults)
+    }
+
     override fun onDestroy() {
+        pip.detach()
         ShelfBridge.detachActivity(this)
         super.onDestroy()
     }
