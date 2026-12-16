@@ -13,11 +13,14 @@ import 'package:shelf/data/item_repository.dart';
 import 'package:shelf/data/models.dart';
 import 'package:shelf/data/settings.dart';
 import 'package:shelf/engine/download_engine.dart';
+import 'package:shelf/listen/categories.dart';
 import 'package:shelf/listen/listen.dart';
 import 'package:shelf/player/player_controller.dart';
 import 'package:shelf/ui/home/home_screen.dart';
+import 'package:shelf/ui/library/library_screen.dart';
 import 'package:shelf/ui/player/player_screen.dart';
 import 'package:shelf/ui/settings/settings_screen.dart';
+import 'package:shelf/ui/splash/splash.dart';
 
 import 'helpers.dart';
 
@@ -28,6 +31,7 @@ import 'package:shelf/ui/listen/listen_screen.dart';
 /// widths, light and dark, and fails on any layout or build error.
 void main() {
   Tour.enabled = false;
+  SplashGate.enabled = false;
   late Directory tmp;
   late Services services;
 
@@ -123,6 +127,8 @@ void main() {
         ),
         library: library,
       );
+      // Library v2 reads «قوائمي» on start; let that finish off the fake clock.
+      await services.playlists.refresh();
     });
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -178,7 +184,7 @@ void main() {
             expect(find.byType(SettingsScreen), findsWidgets);
             expect(
               find.text(
-                lang == AppLanguage.ar ? 'التنزيل على' : 'Download over',
+                lang == AppLanguage.ar ? 'التنزيل عبر' : 'Download over',
               ),
               findsWidgets,
             );
@@ -240,9 +246,10 @@ void main() {
       find.byType(ShelfApp),
       matchesGoldenFile('shots/tour_library2.png'),
     );
-    await tester.tap(find.text('تخطّي').last);
+    await tester.tap(find.text('تخطي').last);
     await tester.pump(const Duration(seconds: 1));
     Tour.enabled = false;
+    SplashGate.enabled = false;
     await tester.tap(find.text('الرئيسية').first);
     await tester.pump(const Duration(seconds: 2));
     await tester.tap(find.text('المكتبة').first);
@@ -312,7 +319,7 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.byType(ListenModeSwitch), findsOneWidget);
       expect(find.text('فيديو'), findsWidgets);
-      expect(find.text('احفظها بالمكتبة · MP3'), findsWidgets);
+      expect(find.text('حفظ في المكتبة · MP3'), findsWidgets);
       if (Platform.environment['SHELF_SHOTS'] != null) {
         await expectLater(
           find.byType(ShelfApp),
@@ -341,6 +348,289 @@ void main() {
       tester.view.reset();
     });
   }
+
+  testWidgets('streamed player: pulling down from the cover minimizes it', (
+    tester,
+  ) async {
+    await boot(tester, lang: AppLanguage.ar, size: const Size(400, 860));
+    services.player.debugShow(
+      Item(
+        url: 'https://www.youtube.com/watch?v=abcdefghijk',
+        normalizedUrl: 'https://www.youtube.com/watch?v=abcdefghijk',
+        title: 'فيروز - يا أنا يا أنا',
+        extension: 'm4a',
+        kind: MediaKind.audio,
+        state: DownloadState.completed,
+        createdAt: DateTime.now(),
+        queueOrder: 0,
+        stream: true,
+        artist: 'Fairuz Official',
+      ),
+    );
+    unawaited(
+      Navigator.of(tester.element(find.byType(HomeScreen)))
+          .push(MaterialPageRoute(builder: (_) => const PlayerScreen())),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(find.byType(PlayerScreen), findsOneWidget);
+    await tester.dragFrom(const Offset(200, 330), const Offset(0, 320));
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(find.byType(PlayerScreen), findsNothing);
+    expect(tester.takeException(), isNull);
+    tester.view.reset();
+  });
+
+  testWidgets('streamed player: up next rises in, controls stay on top', (
+    tester,
+  ) async {
+    await boot(tester, lang: AppLanguage.ar, size: const Size(400, 860));
+    if (Platform.environment['SHELF_SHOTS'] != null) {
+      await tester.runAsync(() async {
+        for (final w in ['400', '500', '600', '700']) {
+          final l = FontLoader('Cairo')
+            ..addFont(
+              File('assets/fonts/Cairo-$w.ttf')
+                  .readAsBytes()
+                  .then((b) => b.buffer.asByteData()),
+            );
+          await l.load();
+        }
+        final icons = FontLoader('MaterialIcons')
+          ..addFont(
+            File(
+              '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+            ).readAsBytes().then((b) => b.buffer.asByteData()),
+          );
+        await icons.load();
+      });
+    }
+    services.player.debugShow(
+      Item(
+        url: 'https://www.youtube.com/watch?v=abcdefghijk',
+        normalizedUrl: 'https://www.youtube.com/watch?v=abcdefghijk',
+        title: 'فيروز - يا أنا يا أنا',
+        extension: 'm4a',
+        kind: MediaKind.audio,
+        state: DownloadState.completed,
+        createdAt: DateTime.now(),
+        queueOrder: 0,
+        stream: true,
+        artist: 'Fairuz Official',
+      ),
+    );
+    services.listen.related.value = [
+      for (var i = 0; i < 8; i++)
+        ListenResult(
+          id: 'abcdefghij$i',
+          title: 'فيروز - أغنية مقترحة $i',
+          channel: 'Fairuz Official',
+          url: 'https://www.youtube.com/watch?v=abcdefghij$i',
+          seconds: 200 + i,
+        ),
+    ];
+    unawaited(
+      Navigator.of(tester.element(find.byType(HomeScreen)))
+          .push(MaterialPageRoute(builder: (_) => const PlayerScreen())),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 800));
+    // Before scrolling, the up-next rows are hidden (they rise in later).
+    final row0 = find.text('فيروز - أغنية مقترحة 0');
+    double opacityOf(Finder f) => tester
+        .widget<AnimatedOpacity>(
+          find.ancestor(of: f, matching: find.byType(AnimatedOpacity)).first,
+        )
+        .opacity;
+    expect(opacityOf(row0), 0);
+    await tester.drag(
+      find.byType(SingleChildScrollView).first,
+      const Offset(0, -600),
+    );
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 150));
+    }
+    expect(opacityOf(row0), 1);
+    // The small bar on top: a second play button beside the big one.
+    expect(find.byTooltip('تشغيل أو إيقاف مؤقت'), findsNWidgets(2));
+    expect(tester.takeException(), isNull);
+    if (Platform.environment['SHELF_SHOTS'] != null) {
+      await expectLater(
+        find.byType(ShelfApp),
+        matchesGoldenFile('shots/listen_upnext_pinned.png'),
+      );
+    }
+    tester.view.reset();
+  });
+
+  testWidgets('back from any tab goes Home, not out of the app', (
+    tester,
+  ) async {
+    await boot(tester, lang: AppLanguage.en, size: const Size(400, 860));
+    await tester.tap(find.text('Library').first);
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(find.byType(LibraryScreen), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(find.byType(LibraryScreen), findsNothing);
+    expect(find.byType(HomeScreen), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    tester.view.reset();
+  });
+
+  testWidgets('Listen categories: explore, open one, settings, turn off', (
+    tester,
+  ) async {
+    await boot(
+      tester,
+      lang: AppLanguage.ar,
+      size: const Size(400, 860),
+      withData: false,
+    );
+    final bridge = services.bridge as FakeBridge;
+    bridge.searchJson = jsonEncode({
+      'shelf_search': [
+        for (var i = 0; i < 6; i++)
+          {
+            'id': 'vid${i.toString().padLeft(8, '0')}',
+            'title': 'سورة $i',
+            'channel': 'عبد الباسط عبد الصمد',
+            'url': 'https://www.youtube.com/watch?v=vid$i',
+            'duration': 1200,
+          },
+      ],
+    });
+    Future<void> shot(String name) async {
+      if (Platform.environment['SHELF_SHOTS'] == null) return;
+      await expectLater(
+        find.byType(ShelfApp),
+        matchesGoldenFile('shots/$name.png'),
+      );
+    }
+
+    if (Platform.environment['SHELF_SHOTS'] != null) {
+      await tester.runAsync(() async {
+        for (final w in ['400', '500', '600', '700']) {
+          final l = FontLoader('Cairo')
+            ..addFont(
+              File('assets/fonts/Cairo-$w.ttf')
+                  .readAsBytes()
+                  .then((b) => b.buffer.asByteData()),
+            );
+          await l.load();
+        }
+        final icons = FontLoader('MaterialIcons')
+          ..addFont(
+            File(
+              '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+            ).readAsBytes().then((b) => b.buffer.asByteData()),
+          );
+        await icons.load();
+      });
+    }
+    // The tab in the bottom bar (the Listen screen's own title says it too).
+    final tab = find
+        .text('استمع')
+        .evaluate()
+        .map((e) => e.renderObject as RenderBox)
+        .where((b) => b.hasSize && b.localToGlobal(Offset.zero).dy > 760)
+        .first;
+    await tester.tapAt(tab.localToGlobal(tab.size.center(Offset.zero)));
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+    expect(find.text('استكشف'), findsOneWidget);
+    expect(find.text('سورة البقرة'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await shot('listen_categories');
+
+    await tester.ensureVisible(find.text('القرآن الكريم'));
+    await tester.pump();
+    await tester.tap(find.text('القرآن الكريم'));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(find.text('تشغيل الكل'), findsOneWidget);
+    expect(find.text('سورة 0'), findsOneWidget);
+    expect(bridge.lastSearchQuery, 'تلاوة القرآن الكريم');
+    await tester.ensureVisible(find.text('عبد الباسط عبد الصمد').first);
+    await tester.pump();
+    await tester.tap(find.text('عبد الباسط عبد الصمد').first);
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(bridge.lastSearchQuery, 'تلاوة القرآن الكريم عبد الباسط عبد الصمد');
+    expect(tester.takeException(), isNull);
+    await shot('listen_category');
+
+    // Back to the tab, then «تخصيص».
+    await tester.tap(find.byTooltip('رجوع').first);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('استكشف'), findsOneWidget);
+    await tester.tap(find.text('تخصيص'));
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(find.text('التصنيفات السريعة'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await shot('listen_category_settings');
+
+    // Hide one, then turn them all off.
+    await tester.tap(find.byType(Checkbox).first);
+    await tester.pump();
+    expect(CategoryPrefs(services.settings).hidden, contains('quran'));
+    // Tags inside a category: add one, it shows in the category.
+    final p0 = CategoryPrefs(services.settings);
+    final quran = p0.byId('quran')!;
+    p0.setTags('quran', [
+      ...quran.filters,
+      CategoryFilter.own('ياسر الدوسري', ''),
+    ]);
+    expect(p0.byId('quran')!.filters.last.words, 'ياسر الدوسري');
+    expect(p0.tagsEdited('quran'), isTrue);
+    await tester.tap(find.byTooltip('اقتراحات البحث داخل التصنيف').first);
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(find.text('إضافة اقتراح'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await shot('listen_category_tags');
+    await tester.tap(find.byTooltip('رجوع').first);
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+
+    // Built-in categories can be deleted too, and come back on reset.
+    await tester.tap(find.byTooltip('حذف').first);
+    await tester.pump();
+    final prefs = CategoryPrefs(services.settings);
+    expect(prefs.all.any((c) => c.id == 'quran'), isFalse);
+    prefs.resetOrder();
+    await tester.pump();
+    expect(prefs.all.length, defaultCategories.length);
+    expect(prefs.hidden, isEmpty);
+    expect(prefs.tagsEdited('quran'), isFalse);
+    await tester.tap(find.byType(Switch).first);
+    await tester.pump();
+    expect(CategoryPrefs(services.settings).enabled, isFalse);
+    // Let the settings writes reach the database.
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 200)),
+    );
+    await tester.tap(find.byTooltip('رجوع').first);
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(find.text('استكشف'), findsNothing);
+    expect(find.text('سورة البقرة'), findsNothing);
+    tester.view.reset();
+  });
 
   testWidgets('Listen loads 20 more as the list nears its end', (tester) async {
     await boot(
@@ -398,12 +688,12 @@ void main() {
       size: const Size(400, 860),
       withData: false,
     );
-    expect(find.text('الصق بـ Ctrl+V بأي مكان بالنافذة'), findsOneWidget);
+    expect(find.text('الصق بـ Ctrl+V في أي مكان من النافذة'), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, 'not a link');
     await tester.pump();
     await tester.tap(find.byIcon(Icons.download_rounded).first);
     await tester.pump();
-    expect(find.text('هاد مو رابط'), findsOneWidget);
+    expect(find.text('هذا ليس رابطًا'), findsOneWidget);
     tester.view.reset();
   });
 
@@ -427,8 +717,8 @@ void main() {
         }
         expect(tester.takeException(), isNull);
       }
-      expect(find.text('زيد السرعة'), findsOneWidget);
-      await tester.tap(find.text('يلا نبلّش'));
+      expect(find.text('سرعة أكبر'), findsOneWidget);
+      await tester.tap(find.text('لنبدأ'));
       for (var f = 0; f < 10; f++) {
         await tester.pump(const Duration(milliseconds: 60));
       }

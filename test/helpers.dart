@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 import 'package:shelf/data/models.dart';
+import 'package:shelf/data/playlists.dart';
 import 'package:shelf/platform/platform_bridge.dart';
 
 /// A tiny media server for engine tests. Serves [body] at /file.mp4 with
@@ -140,6 +141,7 @@ class FakeBridge implements PlatformBridge {
     String? root,
     String? platform,
   }) async {
+    lastPlatform = platform;
     final target = p.join(outDir.path, fileName);
     await File(partialPath).rename(target);
     return target;
@@ -155,10 +157,20 @@ class FakeBridge implements PlatformBridge {
   Future<bool> openExternally(String mediaRef, String mime) async => true;
   @override
   Future<void> share(List<({String ref, String mime})> files) async {}
+
+  @override
+  Future<bool> shareText(String text) async => false;
   @override
   Future<void> showInFolder(String mediaRef) async {}
   @override
   Future<int?> freeBytes() async => null;
+  @override
+  Future<bool> deviceAudioAllowed() async => true;
+  @override
+  Future<bool> requestDeviceAudio() async => true;
+  List<DeviceSong> deviceSongList = const [];
+  @override
+  Future<List<DeviceSong>> deviceSongs() async => deviceSongList;
   @override
   Future<int?> durationMs(String mediaRef) async => null;
   @override
@@ -218,6 +230,7 @@ class FakeBridge implements PlatformBridge {
   String? searchMoreJson;
   String? lastSearchNext;
   int lastSearchCount = 0;
+  String? lastSearchQuery;
   @override
   Future<String> siteSearch(
     String query, {
@@ -226,6 +239,7 @@ class FakeBridge implements PlatformBridge {
   }) async {
     lastSearchNext = next;
     lastSearchCount = count;
+    lastSearchQuery = query;
     if (count > 20 || next != null) {
       return searchMoreJson ?? (throw SiteEngineException('ERROR: offline'));
     }
@@ -306,4 +320,36 @@ class FakeBridge implements PlatformBridge {
   @override
   Stream<({String action, int? id})> get notificationActions =>
       const Stream.empty();
+
+  // Scheduled downloads (0.5).
+  bool charging = true;
+  final chargingEvents = StreamController<bool>.broadcast();
+  ({DateTime? at, bool charging, bool unmetered})? lastWake;
+  String playlistJson = '{"entries": []}';
+  String? lastPlatform;
+  @override
+  Future<bool> isCharging() async => charging;
+  @override
+  Stream<bool> get chargingChanges => chargingEvents.stream;
+  @override
+  Future<void> scheduleWake({
+    DateTime? at,
+    bool charging = false,
+    bool unmetered = false,
+    bool resume = false,
+  }) async => lastWake = (at: at, charging: charging, unmetered: unmetered);
+  @override
+  Future<bool> canScheduleExact() async => true;
+  @override
+  Future<void> requestExactAlarm() async {}
+  @override
+  Future<String> sitePlaylist(
+    String url, {
+    int? limit,
+    bool dates = false,
+  }) async => playlistJson;
+  String listSearchJson = '{"entries": []}';
+  @override
+  Future<String> siteListSearch(String query, {required bool channels}) async =>
+      listSearchJson;
 }

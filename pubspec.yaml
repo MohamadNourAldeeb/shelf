@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 0.4.5+18
+version: 0.5.8+27
 
 environment:
   sdk: ^3.14.2
@@ -38,6 +38,7 @@ dependencies:
   sqflite_common_ffi: ^2.4.7
   path_provider: ^2.1.6
   path: ^1.9.1
+  ffi: ^2.2.0
   intl: ^0.20.3
   animations: ^3.0.0
   just_audio: ^0.10.6
@@ -82,6 +83,7 @@ flutter:
   assets:
     - assets/logo/mark.svg
     - assets/logo/tray.ico
+    - assets/hadith/bukhari.json
   fonts:
     - family: Cairo
       fonts:
@@ -92,4 +94,9 @@ flutter:
         - asset: assets/fonts/Cairo-600.ttf
           weight: 600
         - asset: assets/fonts/Cairo-700.ttf
+          weight: 700
+    # «حديث اليوم» on the Windows desktop widget (SIL Open Font License).
+    - family: Amiri
+      fonts:
+        - asset: assets/fonts/Amiri-700.ttf
           weight: 700

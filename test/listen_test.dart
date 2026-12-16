@@ -1,8 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shelf/data/database.dart';
+import 'package:shelf/data/item_repository.dart';
+import 'package:shelf/data/models.dart';
 import 'package:shelf/data/settings.dart';
 import 'package:shelf/listen/listen.dart';
 
@@ -103,6 +106,41 @@ void main() {
       ],
     });
     expect(pickAudioStream(json).url, 'https://a/360');
+  });
+
+  test('plays the original sound track, not a dubbed one', () {
+    final json = jsonEncode({
+      'formats': [
+        {
+          'url': 'https://a/dubbed-en',
+          'ext': 'm4a',
+          'vcodec': 'none',
+          'acodec': 'mp4a',
+          'abr': 160,
+          'language': 'en',
+          'language_preference': -1,
+        },
+        {
+          'url': 'https://a/original-ar',
+          'ext': 'm4a',
+          'vcodec': 'none',
+          'acodec': 'mp4a',
+          'abr': 128,
+          'language': 'ar',
+          'language_preference': 10,
+        },
+        {
+          'url': 'https://a/described-ar',
+          'ext': 'm4a',
+          'vcodec': 'none',
+          'acodec': 'mp4a',
+          'abr': 192,
+          'language': 'ar',
+          'language_preference': -10,
+        },
+      ],
+    });
+    expect(pickAudioStream(json).url, 'https://a/original-ar');
   });
 
   test('video ids from links', () {
@@ -250,6 +288,154 @@ void main() {
     expect(bridge.lastSearchCount, 21);
     expect(ym.results.map((r) => r.id), ['ddddddddddd']);
     expect(ym.more, isTrue);
+    await db.close();
+  });
+
+  test(
+    'a song already in the library plays from the phone, no internet',
+    () async {
+      final tmp = await Directory.systemTemp.createTemp('shelf_saved');
+      final db = await openShelfDatabase(path: '${tmp.path}/s.db');
+      final bridge = FakeBridge(tmp); // siteInfo throws: offline
+      final repo = ItemRepository(db);
+      final listen = ListenService(
+        bridge: bridge,
+        settings: await Settings.load(db),
+      )..findSaved = (url, id) => repo.findSaved(url, youtubeId: id);
+      final file = File('${tmp.path}/song.m4a')..writeAsBytesSync([1, 2, 3]);
+      await repo.insert(
+        Item(
+          url: 'https://youtu.be/abcdefghijk?si=x',
+          normalizedUrl: 'https://youtu.be/abcdefghijk',
+          title: 'Saved song',
+          extension: 'm4a',
+          kind: MediaKind.audio,
+          state: DownloadState.completed,
+          createdAt: DateTime.now(),
+          queueOrder: 0,
+          mediaRef: file.path,
+          artist: 'Singer',
+        ),
+      );
+      final song = const ListenResult(
+        id: 'abcdefghijk',
+        title: '',
+        channel: '',
+        url: 'https://www.youtube.com/watch?v=abcdefghijk',
+      ).toItem();
+      final got = await listen.resolve(song);
+      expect(got.url, file.path);
+      expect(song.title, 'Saved song');
+      expect(listen.playingSaved, contains('abcdefghijk'));
+      // A song that is not saved still needs the internet.
+      final other = const ListenResult(
+        id: 'zzzzzzzzzzz',
+        title: 't',
+        channel: 'c',
+        url: 'https://www.youtube.com/watch?v=zzzzzzzzzzz',
+      ).toItem();
+      await expectLater(listen.resolve(other), throwsA(anything));
+      // A file that was deleted from the phone is not used.
+      file.deleteSync();
+      await expectLater(listen.resolve(song), throwsA(anything));
+      await db.close();
+    },
+  );
+
+  test('a slow library look never holds a song up', () async {
+    final tmp = await Directory.systemTemp.createTemp('shelf_slow');
+    final db = await openShelfDatabase(path: '${tmp.path}/s.db');
+    final bridge = FakeBridge(tmp)
+      ..siteJson = jsonEncode({
+        'formats': [
+          {
+            'url': 'https://a/m4a',
+            'ext': 'm4a',
+            'vcodec': 'none',
+            'acodec': 'mp4a',
+            'abr': 128,
+          },
+        ],
+      });
+    final never = Completer<Item?>();
+    final listen =
+        ListenService(bridge: bridge, settings: await Settings.load(db))
+          ..savedLookupLimit = const Duration(milliseconds: 50)
+          ..findSaved = (url, id) => never.future;
+    final song = const ListenResult(
+      id: 'abcdefghijk',
+      title: 't',
+      channel: 'c',
+      url: 'https://www.youtube.com/watch?v=abcdefghijk',
+    ).toItem();
+    final got = await listen.resolve(song).timeout(const Duration(seconds: 5));
+    expect(got.url, 'https://a/m4a');
+    // A failing look streams too.
+    listen.findSaved = (url, id) async => throw StateError('db');
+    expect((await listen.resolve(song)).url, 'https://a/m4a');
+    // Let the «recent» write finish before closing.
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    await db.close();
+  });
+
+  test('fallback sound: the small picture-and-sound stream', () async {
+    final tmp = await Directory.systemTemp.createTemp('shelf_fb');
+    final db = await openShelfDatabase(path: '${tmp.path}/s.db');
+    final bridge = FakeBridge(tmp)
+      ..siteJson = jsonEncode({
+        'formats': [
+          {
+            'url': 'https://a/m4a',
+            'ext': 'm4a',
+            'vcodec': 'none',
+            'acodec': 'mp4a',
+            'abr': 128,
+          },
+          {
+            'url': 'https://a/18',
+            'ext': 'mp4',
+            'height': 360,
+            'vcodec': 'avc1',
+            'acodec': 'mp4a',
+          },
+          {
+            'url': 'https://a/22',
+            'ext': 'mp4',
+            'height': 720,
+            'vcodec': 'avc1',
+            'acodec': 'mp4a',
+          },
+        ],
+      });
+    final listen = ListenService(
+      bridge: bridge,
+      settings: await Settings.load(db),
+    );
+    final song = const ListenResult(
+      id: 'abcdefghijk',
+      title: 't',
+      channel: 'c',
+      url: 'https://www.youtube.com/watch?v=abcdefghijk',
+    ).toItem();
+    expect((await listen.fallbackAudio(song))?.url, 'https://a/18');
+    bridge.siteJson = jsonEncode({
+      'formats': [
+        {
+          'url': 'https://b/m4a',
+          'ext': 'm4a',
+          'vcodec': 'none',
+          'acodec': 'mp4a',
+          'abr': 128,
+        },
+      ],
+    });
+    final other = const ListenResult(
+      id: 'bbbbbbbbbbb',
+      title: 't',
+      channel: 'c',
+      url: 'https://www.youtube.com/watch?v=bbbbbbbbbbb',
+    ).toItem();
+    expect(await listen.fallbackAudio(other), isNull);
     await db.close();
   });
 }
