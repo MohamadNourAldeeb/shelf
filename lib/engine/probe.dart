@@ -128,6 +128,13 @@ Future<ProbeResult> probeUrl(
         await response.drain<void>();
         throw _HeadRejected();
       }
+      // A HEAD with no size (common for links caught in the browser):
+      // a one-byte range usually says the whole size in Content-Range.
+      if (response.headers.contentLength < 0 &&
+          !_isWebPage(response.headers.contentType?.mimeType.toLowerCase())) {
+        await response.drain<void>().catchError((_) {});
+        throw _HeadRejected();
+      }
     } on _HeadRejected {
       response = await _send(client, 'GET', url, range: 'bytes=0-0');
       fromRangedGet = true;
@@ -279,8 +286,13 @@ Future<HttpClientResponse> _send(
   final referer = RequestHints.refererFor(url);
   if (referer != null) {
     request.headers.set(HttpHeaders.refererHeader, referer);
-    request.headers.set(HttpHeaders.userAgentHeader, RequestHints.userAgent);
+    request.headers.set(
+      HttpHeaders.userAgentHeader,
+      RequestHints.agentFor(url),
+    );
   }
+  final cookies = RequestHints.cookiesFor(url);
+  if (cookies != null) request.headers.set(HttpHeaders.cookieHeader, cookies);
   if (range != null) request.headers.set(HttpHeaders.rangeHeader, range);
   return request.close().timeout(const Duration(seconds: 15));
 }

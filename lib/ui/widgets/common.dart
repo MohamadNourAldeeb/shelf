@@ -10,6 +10,10 @@ import '../../core/theme/tokens.dart';
 import '../../data/models.dart';
 import '../../engine/cover_art.dart';
 
+/// How far the phone bottom bar's centre button rises above the bar. That
+/// band is see-through; the browser paints into it.
+const kNavBarLift = 34.0;
+
 /// Progress bar with round ends, RTL-aware fill, a tween between updates
 /// and the moving sheen while running (§6.3, §6.4b).
 class ShelfProgressBar extends StatefulWidget {

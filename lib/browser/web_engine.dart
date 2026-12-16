@@ -1,12 +1,15 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 import 'package:webview_windows/webview_windows.dart' as win;
+
+import '../core/net_proxy.dart';
 
 /// What the browser session hears from the page.
 class WebEvents {
@@ -39,10 +42,59 @@ abstract class WebEngine {
   static WebEngine create(WebEvents events) =>
       Platform.isWindows ? WindowsWebEngine(events) : AndroidWebEngine(events);
 
+  /// The ad blocker (George). Android blocks requests to known ad hosts in
+  /// Kotlin (AdBlock.kt); both platforms hide leftover ad boxes with CSS.
+  static bool adBlock = true;
+
+  static Future<void> setAdBlock(bool on) async {
+    adBlock = on;
+    if (!Platform.isAndroid) return;
+    try {
+      await AndroidWebEngine._bridge.invokeMethod('adBlockSet', {'on': on});
+    } catch (_) {}
+  }
+
+  /// The browser's cookies for [url] (Android's CookieManager), so a
+  /// download or Shelf's player asks for the file the way the page did.
+  /// Null on Windows or when there are none.
+  static Future<String?> cookiesFor(String url) async {
+    if (!Platform.isAndroid) return null;
+    try {
+      final c = await AndroidWebEngine._bridge.invokeMethod<String>(
+        'browserCookies',
+        {'url': url},
+      );
+      return c == null || c.isEmpty ? null : c;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static String? _ua;
+
+  /// The web view's own user agent (Android); some sites tie a video link
+  /// to the browser that asked for it.
+  static Future<String?> userAgent() async {
+    if (!Platform.isAndroid) return null;
+    if (_ua != null) return _ua;
+    try {
+      _ua = await AndroidWebEngine._bridge.invokeMethod<String>(
+        'browserUserAgent',
+      );
+    } catch (_) {}
+    return _ua;
+  }
+
+  /// Requests blocked on the current page (Android; 0 elsewhere).
+  Future<int> blockedCount();
+
   Widget view();
   Future<void> load(Uri uri);
   Future<void> reload();
   Future<bool> goBack();
+
+  /// Forward in the tab's history; false when there is nothing ahead.
+  Future<bool> goForward();
   Future<void> setDesktopMode(bool on, String agent);
   Future<void> run(String script);
 
@@ -98,11 +150,37 @@ class AndroidWebEngine implements WebEngine {
             e.fullscreen(view, onHidden, true),
         onHideCustomWidget: () => e.fullscreen(null, null, false),
       );
+      // The ad blocker wraps the view's client; after the delegate above.
+      unawaited(
+        _bridge
+            .invokeMethod('adBlockAttach', {'id': platform.webViewIdentifier})
+            .catchError((_) {}),
+      );
     }
   }
 
   final WebEvents e;
   final WebViewController c = WebViewController();
+
+  static const _bridge = MethodChannel('app.shelf/bridge');
+
+  int? get _id {
+    final platform = c.platform;
+    return platform is AndroidWebViewController
+        ? platform.webViewIdentifier
+        : null;
+  }
+
+  @override
+  Future<int> blockedCount() async {
+    final id = _id;
+    if (id == null) return 0;
+    try {
+      return await _bridge.invokeMethod<int>('adBlockCount', {'id': id}) ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
 
   @override
   Widget view() => WebViewWidget(controller: c);
@@ -117,6 +195,13 @@ class AndroidWebEngine implements WebEngine {
   Future<bool> goBack() async {
     if (!await c.canGoBack()) return false;
     await c.goBack();
+    return true;
+  }
+
+  @override
+  Future<bool> goForward() async {
+    if (!await c.canGoForward()) return false;
+    await c.goForward();
     return true;
   }
 
@@ -147,6 +232,12 @@ class AndroidWebEngine implements WebEngine {
     try {
       await c.loadRequest(Uri.parse('about:blank'));
     } catch (_) {}
+    final id = _id;
+    if (id != null) {
+      unawaited(
+        _bridge.invokeMethod('adBlockForget', {'id': id}).catchError((_) {}),
+      );
+    }
   }
 }
 
@@ -182,7 +273,11 @@ window.ShelfSniff = window.ShelfSniff || { postMessage: function(s){ try { windo
     } catch (_) {}
     await dir.create(recursive: true);
     try {
-      await win.WebviewController.initializeEnvironment(userDataPath: dir.path);
+      await win.WebviewController.initializeEnvironment(
+        userDataPath: dir.path,
+        // WebView2 follows Windows' proxy by itself; a typed one is passed.
+        additionalArguments: NetProxy.webViewArgs,
+      );
     } catch (_) {
       // Already set up by an earlier controller in this run.
     }
@@ -231,6 +326,9 @@ window.ShelfSniff = window.ShelfSniff || { postMessage: function(s){ try { windo
     }
   }
 
+  @override
+  Future<int> blockedCount() async => 0;
+
   /// False when WebView2 is missing (very old Windows 10): the screen says so.
   Future<bool> get available => _ready;
 
@@ -255,6 +353,13 @@ window.ShelfSniff = window.ShelfSniff || { postMessage: function(s){ try { windo
   Future<bool> goBack() async {
     if (!await _ready) return false;
     await c.goBack();
+    return true;
+  }
+
+  @override
+  Future<bool> goForward() async {
+    if (!await _ready) return false;
+    await c.goForward();
     return true;
   }
 

@@ -30,6 +30,10 @@ class LibraryController extends ChangeNotifier {
   late final StreamSubscription<EngineEvent> _sub;
 
   List<Item> items = [];
+
+  /// Every finished item in the chosen order, whatever the filter and
+  /// search: the Library home and its section pages (0.5.8) cut it up.
+  List<Item> all = [];
   List<Item> recent = [];
   ({int count, int bytes}) totals = (count: 0, bytes: 0);
   String query = '';
@@ -59,6 +63,14 @@ class LibraryController extends ChangeNotifier {
         );
       }
       items = list;
+      all = query.isEmpty && filter == LibraryFilter.all
+          ? list
+          : await repo.library(sort: sort);
+      if (sort == LibrarySort.name && !identical(all, list)) {
+        all.sort(
+          (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
+        );
+      }
       recent = await repo.library(limit: 3);
       totals = await repo.libraryTotals();
       loaded = true;

@@ -13,6 +13,7 @@ import '../data/item_repository.dart';
 import '../data/models.dart';
 import '../data/settings.dart';
 import '../engine/download_engine.dart';
+import '../engine/playlist.dart';
 import '../engine/site_transfer.dart';
 import '../extractor/extractor.dart';
 import '../extractor/site.dart';
@@ -75,6 +76,7 @@ class OverlayAdder implements Adder {
     AddSite site,
     MediaFormat format, {
     String? title,
+    String? schedule,
   }) async {
     final item = buildSiteItem(
       site,
@@ -82,6 +84,7 @@ class OverlayAdder implements Adder {
       settings: settings,
       order: 0,
       title: title,
+      schedule: schedule,
     );
     item.queueOrder = await repo.nextQueueOrder();
     await repo.insert(item);
@@ -91,15 +94,42 @@ class OverlayAdder implements Adder {
   }
 
   @override
-  Future<Item> add(AddReady ready, {int? parts, String? title}) => _insert(
+  Future<Item> add(
+    AddReady ready, {
+    int? parts,
+    String? title,
+    String? schedule,
+  }) => _insert(
     buildQueuedItem(
       ready,
       settings: settings,
       order: 0,
       parts: parts,
       title: title,
+      schedule: schedule,
     ),
   );
+
+  @override
+  Future<PlaylistInfo> readList(String url, {ChannelScope? scope}) =>
+      readPlaylist(bridge, url, scope: scope);
+
+  @override
+  Future<DownloadGroup> addGroup(
+    DownloadGroup group,
+    List<PlaylistEntry> picked, {
+    String? schedule,
+  }) async {
+    final (g, _) = await insertGroup(
+      repo,
+      bridge,
+      group,
+      picked,
+      schedule: schedule,
+    );
+    await bridge.notifyQueueChanged();
+    return g;
+  }
 
   @override
   Future<Item> addOffline(String url) =>

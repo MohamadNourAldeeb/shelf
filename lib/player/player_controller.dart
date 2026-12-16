@@ -13,6 +13,8 @@ import 'package:path_provider/path_provider.dart';
 import '../data/item_repository.dart';
 import '../data/models.dart';
 import '../data/settings.dart';
+import '../engine/cover_art.dart';
+import '../platform/android_bridge.dart';
 import '../platform/platform_bridge.dart';
 
 /// In-app audio player with background playback (George's request).
@@ -51,14 +53,33 @@ class PlayerController extends ChangeNotifier {
   /// The streamed item being resolved now (its row shows a spinner).
   Item? preparing;
 
+  /// The longest a song may take to find its sound before it fails.
+  Duration resolveLimit = const Duration(seconds: 45);
+
+  /// Getting ready to sound: finding the stream, opening it, or waiting for
+  /// more of it. The play buttons show a spinner meanwhile (George).
+  bool get loading =>
+      preparing != null ||
+      player.processingState == ProcessingState.loading ||
+      player.processingState == ProcessingState.buffering;
+
   /// Why the last stream failed to start, for the Listen tab to say.
   final ValueNotifier<Object?> streamError = ValueNotifier(null);
 
   /// Same file: stored items by id, streamed ones by page address.
+  /// Songs already on the device (0.5.8) have no id: their uri tells them
+  /// apart.
   static bool sameItem(Item? a, Item? b) =>
       a != null &&
       b != null &&
-      (a.id != null ? a.id == b.id : (a.stream && b.stream && a.url == b.url));
+      (a.id != null
+          ? a.id == b.id
+          : a.stream
+          ? (b.stream && a.url == b.url)
+          : (b.id == null &&
+                !b.stream &&
+                a.mediaRef != null &&
+                a.mediaRef == b.mediaRef));
 
   bool get currentIsStream => current?.stream == true;
 
@@ -147,7 +168,12 @@ class PlayerController extends ChangeNotifier {
         _handler?.setItem(_mediaItem());
       }),
     );
-    _subs.add(player.positionStream.listen((_) => notifyListeners()));
+    _subs.add(
+      player.positionStream.listen((_) {
+        notifyListeners();
+        _pushWidget(force: false);
+      }),
+    );
   }
 
   /// Plays [item] with [queue] (the visible library order) for next/previous.
@@ -186,7 +212,9 @@ class PlayerController extends ChangeNotifier {
       notifyListeners();
       try {
         // The address expires after a few hours: always ask afresh.
-        final got = await resolve(item);
+        // Never a spinner forever (George, 0.5.8): give up, say so, and
+        // let the next tap try again.
+        final got = await resolve(item).timeout(resolveLimit);
         item.mediaRef = got.url;
         headers = got.headers;
       } catch (e) {
@@ -208,16 +236,83 @@ class PlayerController extends ChangeNotifier {
         ? Duration(milliseconds: item.positionMs)
         : Duration.zero;
     try {
-      await player.setAudioSource(
+      final load = player.setAudioSource(
         AudioSource.uri(uri, headers: headers.isEmpty ? null : headers),
         initialPosition: start,
       );
+      await (item.stream ? load.timeout(openLimit) : load);
     } catch (e) {
       if (!item.stream) rethrow;
+      if (!identical(current, item)) return;
+      // YouTube can refuse or starve the sound-only stream while the
+      // picture one plays (George: Watch plays, Listen spins forever).
+      if (await _useFallback(item, start)) return;
+      if (e is TimeoutException) unawaited(player.stop());
       streamError.value = e;
       notifyListeners();
       return;
     }
+    _started(item);
+    if (item.stream) _watchStall(item, start);
+  }
+
+  /// The stream with sound and picture, for when the sound-only one won't
+  /// play (set by Services). Null when there is none.
+  Future<({String url, Map<String, String> headers})?> Function(Item item)?
+  fallbackStream;
+
+  /// How long a stream may take to open before the fallback is tried.
+  Duration openLimit = const Duration(seconds: 15);
+
+  final _fellBack = <Item>{};
+
+  Future<bool> _useFallback(Item item, Duration start) async {
+    final get = fallbackStream;
+    if (get == null || _fellBack.contains(item)) return false;
+    if (!(item.mediaRef ?? '').startsWith('http')) return false;
+    if (_fellBack.length > 50) _fellBack.clear();
+    _fellBack.add(item);
+    try {
+      final alt = await get(item).timeout(resolveLimit);
+      if (alt == null || !identical(current, item)) return false;
+      item.mediaRef = alt.url;
+      await player
+          .setAudioSource(
+            AudioSource.uri(
+              Uri.parse(alt.url),
+              headers: alt.headers.isEmpty ? null : alt.headers,
+            ),
+            initialPosition: start,
+          )
+          .timeout(resolveLimit);
+    } catch (_) {
+      return false;
+    }
+    if (!identical(current, item)) return true;
+    streamError.value = null;
+    _started(item);
+    return true;
+  }
+
+  /// Opened but no sound comes: switch to the fallback once.
+  void _watchStall(Item item, Duration start) {
+    Timer(openLimit, () async {
+      if (!identical(current, item) || _fellBack.contains(item)) return;
+      final st = player.processingState;
+      final stuck =
+          (st == ProcessingState.loading || st == ProcessingState.buffering) &&
+          player.playing &&
+          player.position - start < const Duration(milliseconds: 500);
+      if (!stuck) return;
+      if (!await _useFallback(item, start) && identical(current, item)) {
+        streamError.value = TimeoutException('no sound');
+        unawaited(player.stop());
+        notifyListeners();
+      }
+    });
+  }
+
+  void _started(Item item) {
     _handler?.setItem(_mediaItem());
     notifyListeners();
     unawaited(player.play());
@@ -226,6 +321,41 @@ class PlayerController extends ChangeNotifier {
       const Duration(seconds: 5),
       (_) => _savePosition(),
     );
+  }
+
+  // Home-screen «يُشغَّل الآن» widget (ShelfWidgets.kt): pushed on every
+  // change, and every 15 s while playing so its progress line moves.
+  DateTime _widgetAt = DateTime(0);
+
+  void _pushWidget({bool force = true}) {
+    final b = bridge;
+    if (b is! AndroidBridge) return;
+    final now = DateTime.now();
+    if (!force &&
+        (!player.playing ||
+            now.difference(_widgetAt) < const Duration(seconds: 15))) {
+      return;
+    }
+    _widgetAt = now;
+    final item = current;
+    final m = _mediaItem();
+    final id = item?.id;
+    final Map<String, Object?>? data = item == null || m == null
+        ? null
+        : {
+            'title': m.title,
+            'artist': m.artist,
+            'art': id != null && Covers.has(id)
+                ? Covers.pathFor(id)
+                : (item.thumbUrl ?? '').startsWith('http')
+                ? item.thumbUrl
+                : null,
+            'playing': player.playing,
+            'position': player.position.inMilliseconds,
+            'duration': m.duration?.inMilliseconds,
+            'hasNext': hasNext,
+          };
+    unawaited(b.updateNowPlaying(data).catchError((Object _) {}));
   }
 
   MediaItem? _mediaItem() {
@@ -485,7 +615,10 @@ class _ShelfAudioHandler extends BaseAudioHandler with SeekHandler {
   _ShelfAudioHandler(this.c);
   final PlayerController c;
 
-  void setItem(MediaItem? item) => mediaItem.add(item);
+  void setItem(MediaItem? item) {
+    mediaItem.add(item);
+    c._pushWidget();
+  }
 
   void broadcast() {
     final p = c.player;
@@ -521,6 +654,7 @@ class _ShelfAudioHandler extends BaseAudioHandler with SeekHandler {
         speed: p.speed,
       ),
     );
+    c._pushWidget();
   }
 
   @override

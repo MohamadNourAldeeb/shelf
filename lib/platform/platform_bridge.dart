@@ -2,14 +2,29 @@ import 'dart:async';
 import 'dart:io';
 
 import '../data/models.dart';
+import '../data/playlists.dart';
 import 'android_bridge.dart';
 import 'desktop_bridge.dart';
 
 /// Network as the engine sees it (FR-25, NFR-4).
 class NetworkStatus {
-  const NetworkStatus({required this.online, required this.metered});
+  const NetworkStatus({
+    required this.online,
+    required this.metered,
+    this.cellular = false,
+    this.downKbps,
+  });
   final bool online;
   final bool metered;
+
+  /// On mobile data (0.5, data saver). False on Wi-Fi, Ethernet and desktop.
+  final bool cellular;
+
+  /// Android's estimate of the download speed, if it has one.
+  final int? downKbps;
+
+  /// Under ~1.5 Mbit/s: too slow for HD video (data saver "weak").
+  bool get weak => online && downKbps != null && downKbps! < 1500;
 
   static const unknownOnline = NetworkStatus(online: true, metered: false);
 
@@ -17,9 +32,11 @@ class NetworkStatus {
   bool operator ==(Object other) =>
       other is NetworkStatus &&
       other.online == online &&
-      other.metered == metered;
+      other.metered == metered &&
+      other.cellular == cellular &&
+      other.weak == weak;
   @override
-  int get hashCode => Object.hash(online, metered);
+  int get hashCode => Object.hash(online, metered, cellular, weak);
 }
 
 /// One line per running download for the notification / taskbar.
@@ -34,6 +51,13 @@ class ActiveDownload {
     required this.speed,
     required this.parts,
     required this.statusText,
+    this.kind,
+    this.percentText,
+    this.metaText,
+    this.title,
+    this.label,
+    this.shortText,
+    this.speedText,
   });
   final int id;
   final String name;
@@ -47,6 +71,21 @@ class ActiveDownload {
   /// Already formatted in the app language, e.g. "62% · 12.4 of 27 MB · 1.2 MB/s".
   final String statusText;
 
+  /// For the home-screen widget: "video"/"audio", the percent alone and
+  /// the rest of the status line (sizes, speed, time left).
+  final String? kind;
+  final String? percentText;
+  final String? metaText;
+
+  /// For the Android download notification: the name without extension
+  /// or underscores, a short header label (the percent, or "Paused"), one
+  /// clear line ("20 of 45 MB · 3 min left" or what it waits for) and the
+  /// speed, shown only when the notification is opened.
+  final String? title;
+  final String? label;
+  final String? shortText;
+  final String? speedText;
+
   Map<String, Object?> toMap() => {
     'id': id,
     'name': name,
@@ -57,6 +96,13 @@ class ActiveDownload {
     'speed': speed,
     'parts': parts,
     'text': statusText,
+    'kind': kind,
+    'percent': percentText,
+    'meta': metaText,
+    'title': title,
+    'label': label,
+    'short': shortText,
+    'speedText': speedText,
   };
 }
 
@@ -125,6 +171,10 @@ abstract class PlatformBridge {
   /// Android share sheet (FR-41). No-op on desktop.
   Future<void> share(List<({String ref, String mime})> files);
 
+  /// Shares a link or a line of text: the Android share sheet; on desktop
+  /// it is copied, and the caller says so. Returns true when copied.
+  Future<bool> shareText(String text);
+
   /// Windows "Show in folder". No-op on Android.
   Future<void> showInFolder(String mediaRef);
 
@@ -143,6 +193,16 @@ abstract class PlatformBridge {
 
   /// URI/path just_audio can play.
   String playableUri(String mediaRef);
+
+  /// «أغاني على جهازك» (0.5.8): may رف read the songs already on the device?
+  Future<bool> deviceAudioAllowed();
+
+  /// Asks the OS for that (Android 13+: READ_MEDIA_AUDIO). True if granted.
+  Future<bool> requestDeviceAudio();
+
+  /// The device's own songs, رف's downloads left out (they are already in
+  /// the Library).
+  Future<List<DeviceSong>> deviceSongs();
 
   Stream<NetworkStatus> get networkChanges;
   Future<NetworkStatus> currentNetwork();
@@ -262,4 +322,39 @@ abstract class PlatformBridge {
 
   /// Notification actions (pause, cancel, retry, pause all, open) coming back.
   Stream<({String action, int? id})> get notificationActions;
+
+  // ---- scheduled downloads (0.5) -----------------------------------------
+
+  /// Charger connected (desktop: on mains power, or no battery).
+  Future<bool> isCharging();
+  Stream<bool> get chargingChanges;
+
+  /// Asks the OS to wake Shelf at [at], when the charger is connected
+  /// ([charging]) or when Wi-Fi is back ([unmetered]); all null/false
+  /// cancels. Android: exact alarm when allowed, else an inexact one; the
+  /// charger and Wi-Fi through JobScheduler. Desktop: nothing (Shelf runs
+  /// in the tray).
+  /// [resume]: downloads are waiting to run, so a reboot should start
+  /// Shelf again to carry on with them.
+  Future<void> scheduleWake({
+    DateTime? at,
+    bool charging = false,
+    bool unmetered = false,
+    bool resume = false,
+  });
+
+  /// Android 12+: may Shelf set exact alarms (SCHEDULE_EXACT_ALARM)?
+  Future<bool> canScheduleExact();
+
+  /// Opens the system page that allows exact alarms.
+  Future<void> requestExactAlarm();
+
+  /// A playlist or channel as `yt-dlp -J --flat-playlist`: the entries
+  /// without their formats. [limit] = the first N; [dates] asks YouTube
+  /// channels for approximate upload dates.
+  Future<String> sitePlaylist(String url, {int? limit, bool dates = false});
+
+  /// Playlists or channels matching [query] (0.5.7), as
+  /// `{"entries":[…]}` (see `parseListSearch`).
+  Future<String> siteListSearch(String query, {required bool channels});
 }

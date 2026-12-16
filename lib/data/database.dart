@@ -6,7 +6,7 @@ import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart' as ffi;
 
 /// Schema version. Bump and add a step to [_migrate] for every change.
-const schemaVersion = 3;
+const schemaVersion = 5;
 
 /// The whole schema. Every download is one row in `items` from the moment it
 /// is added; completed rows are the library. Parts live in `segments`.
@@ -87,7 +87,13 @@ Future<Database> openShelfDatabase({String? path}) async {
       },
       onCreate: (db, version) async {
         final batch = db.batch();
-        for (final sql in [...schemaV1, ...schemaV2, ...schemaV3]) {
+        for (final sql in [
+          ...schemaV1,
+          ...schemaV2,
+          ...schemaV3,
+          ...schemaV4,
+          ...schemaV5,
+        ]) {
           batch.execute(sql);
         }
         await batch.commit(noResult: true);
@@ -169,6 +175,57 @@ const schemaV3 = <String>[
   'CREATE INDEX idx_segments_item ON segments(item_id)',
 ];
 
+/// 0.5: scheduled downloads, playlists and channels.
+const schemaV4 = <String>[
+  'ALTER TABLE items ADD COLUMN schedule TEXT',
+  'ALTER TABLE items ADD COLUMN group_id INTEGER',
+  'ALTER TABLE items ADD COLUMN note TEXT',
+  '''
+  CREATE TABLE groups (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    url         TEXT    NOT NULL,
+    title       TEXT    NOT NULL,
+    channel     TEXT,
+    is_channel  INTEGER NOT NULL DEFAULT 0,
+    audio_only  INTEGER NOT NULL DEFAULT 0,
+    height      INTEGER,
+    folder      INTEGER NOT NULL DEFAULT 1,
+    numbered    INTEGER NOT NULL DEFAULT 1,
+    total       INTEGER NOT NULL DEFAULT 0,
+    thumb_url   TEXT,
+    thumbs      TEXT,
+    created_at  INTEGER NOT NULL
+  )''',
+  'CREATE INDEX idx_items_group ON items(group_id) WHERE group_id IS NOT NULL',
+];
+
+/// 0.5.8: the user's own playlists («قوائمي»). An entry is a library item
+/// or a song already on the device (by its content:// uri or file path,
+/// with its title kept so the list still reads if the song goes).
+const schemaV5 = <String>[
+  '''
+  CREATE TABLE playlists (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    name        TEXT    NOT NULL CHECK (length(trim(name)) > 0),
+    created_at  INTEGER NOT NULL,
+    updated_at  INTEGER NOT NULL
+  )''',
+  '''
+  CREATE TABLE playlist_entries (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    playlist_id  INTEGER NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
+    position     REAL    NOT NULL,
+    item_id      INTEGER REFERENCES items(id) ON DELETE CASCADE,
+    uri          TEXT,
+    title        TEXT    NOT NULL,
+    artist       TEXT,
+    duration_ms  INTEGER,
+    CHECK (item_id IS NOT NULL OR uri IS NOT NULL)
+  )''',
+  'CREATE INDEX idx_entries_list ON playlist_entries(playlist_id, position)',
+  'CREATE INDEX idx_entries_item ON playlist_entries(item_id) WHERE item_id IS NOT NULL',
+];
+
 Future<void> _migrate(Database db, int from, int to) async {
   if (from < 2) {
     for (final sql in schemaV2) {
@@ -177,6 +234,16 @@ Future<void> _migrate(Database db, int from, int to) async {
   }
   if (from < 3) {
     for (final sql in schemaV3) {
+      await db.execute(sql);
+    }
+  }
+  if (from < 4) {
+    for (final sql in schemaV4) {
+      await db.execute(sql);
+    }
+  }
+  if (from < 5) {
+    for (final sql in schemaV5) {
       await db.execute(sql);
     }
   }

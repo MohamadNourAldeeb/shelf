@@ -1,6 +1,7 @@
 import 'package:sqflite/sqflite.dart';
 
 import '../core/text.dart';
+import '../core/urls.dart';
 import 'models.dart';
 
 enum LibrarySort { dateAdded, name, size, duration }
@@ -94,6 +95,74 @@ class ItemRepository {
       limit: 1,
     );
     return rows.isEmpty ? null : Item.fromRow(rows.first);
+  }
+
+  /// A finished download of [url] (same link, or the same YouTube video),
+  /// sound first: «استمع» plays it from the phone instead of the internet
+  /// (George, 0.5.x).
+  Future<Item?> findSaved(String url, {String? youtubeId}) async {
+    final rows = await db.query(
+      'items',
+      where:
+          "state = 'completed' AND media_ref IS NOT NULL AND "
+          '(normalized_url = ? OR normalized_url LIKE ? OR '
+          'normalized_url LIKE ? OR normalized_url LIKE ? OR '
+          'normalized_url LIKE ?)',
+      whereArgs: [
+        normalizeUrl(url),
+        if (youtubeId != null) ...[
+          '%v=$youtubeId%',
+          '%youtu.be/$youtubeId%',
+          '%/shorts/$youtubeId%',
+          '%/live/$youtubeId%',
+        ] else ...[
+          '\u0000',
+          '\u0000',
+          '\u0000',
+          '\u0000',
+        ],
+      ],
+      orderBy: "CASE kind WHEN 'audio' THEN 0 ELSE 1 END, id DESC",
+      limit: 1,
+    );
+    return rows.isEmpty ? null : Item.fromRow(rows.first);
+  }
+
+  // ---- playlists and channels (0.5) --------------------------------------
+
+  Future<DownloadGroup> insertGroup(DownloadGroup g) async {
+    g.id = await db.insert('groups', g.toRow()..remove('id'));
+    return g;
+  }
+
+  Future<List<DownloadGroup>> groups() async => (await db.query(
+    'groups',
+    orderBy: 'id ASC',
+  )).map(DownloadGroup.fromRow).toList();
+
+  /// Done with a group once none of its items is left in the queue.
+  Future<void> deleteGroup(int id) =>
+      db.delete('groups', where: 'id = ?', whereArgs: [id]);
+
+  /// All items of a group, finished ones too, in their list order.
+  Future<List<Item>> groupItems(int groupId) async => (await db.query(
+    'items',
+    where: "group_id = ? AND state <> 'cancelled'",
+    whereArgs: [groupId],
+    orderBy: 'queue_order ASC',
+  )).map(Item.fromRow).toList();
+
+  /// Finished videos per group: count and bytes.
+  Future<Map<int, ({int count, int bytes})>> groupDoneTotals() async {
+    final rows = await db.rawQuery(
+      "SELECT group_id AS g, COUNT(*) AS n, SUM(COALESCE(total_bytes, 0)) AS b "
+      "FROM items WHERE state = 'completed' AND group_id IS NOT NULL "
+      'GROUP BY group_id',
+    );
+    return {
+      for (final r in rows)
+        r['g'] as int: (count: r['n'] as int, bytes: (r['b'] as num).toInt()),
+    };
   }
 
   Future<double> nextQueueOrder() async {

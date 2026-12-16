@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,6 +9,7 @@ import '../../core/theme/tokens.dart';
 import '../../data/models.dart';
 import '../../engine/download_engine.dart';
 import '../../l10n/app_localizations.dart';
+import '../../listen/categories.dart';
 import '../../listen/listen.dart';
 import '../../platform/platform_bridge.dart';
 
@@ -23,6 +25,8 @@ import '../widgets/common.dart';
 import '../widgets/fx.dart';
 import '../widgets/tour.dart';
 
+part 'listen_categories.dart';
+
 /// «استمع» (George, 0.4.1; design "Listen tab · استمع"): YouTube without
 /// downloading. Search or paste a link, and the sound plays in Shelf's own
 /// player, on with the screen off; one tap saves it to the library.
@@ -35,6 +39,10 @@ class ListenScreen extends StatefulWidget {
 }
 
 enum _Filter { songs, podcasts, long }
+
+/// A category is open in «استمع»: its own back closes it (the shell's back
+/// leaves it alone then).
+final listenCategoryOpen = ValueNotifier<bool>(false);
 
 class _ListenScreenState extends State<ListenScreen> {
   final field = TextEditingController();
@@ -51,6 +59,15 @@ class _ListenScreenState extends State<ListenScreen> {
   String? _next;
   bool _more = false;
   bool _loadingMore = false;
+
+  /// A category opened from «استكشف» (in place, so the mini player and the
+  /// tabs stay).
+  ListenCategory? _category;
+
+  void _setCategory(ListenCategory? c) {
+    setState(() => _category = c);
+    listenCategoryOpen.value = c != null;
+  }
 
   @override
   void initState() {
@@ -83,7 +100,6 @@ class _ListenScreenState extends State<ListenScreen> {
           channel: '',
           url: 'https://www.youtube.com/watch?v=$id',
         ),
-        const [],
       );
       return;
     }
@@ -175,11 +191,12 @@ class _ListenScreenState extends State<ListenScreen> {
     });
   }
 
-  void _play(ListenResult r, List<ListenResult> list) {
+  void _play(ListenResult r) {
     final pc = context.services.player;
-    final queue = [for (final x in list) x.toItem()];
-    final item = queue.where((i) => i.url == r.url).firstOrNull ?? r.toItem();
-    unawaited(pc.play(item, queue));
+    // The song alone: «التالي» then follows the up-next list shown under
+    // the player (YouTube's suggestions), not the rest of the search.
+    final item = r.toItem();
+    unawaited(pc.play(item, [item]));
     // Phones: the full player, like the library does for a song.
     if (context.isCompact) openPlayer(context);
   }
@@ -246,48 +263,77 @@ class _ListenScreenState extends State<ListenScreen> {
     );
 
     final body = ListenableBuilder(
-      listenable: Listenable.merge([s.player, s.listen, s.player.streamError]),
+      listenable: Listenable.merge([
+        s.player,
+        s.listen,
+        s.player.streamError,
+        s.settings,
+      ]),
       builder: (context, _) {
         final err = s.player.streamError.value;
-        return CustomScrollView(
-          physics: const BouncingScrollPhysics(
-            parent: AlwaysScrollableScrollPhysics(),
-          ),
-          slivers: [
+        final chips = _chips(context);
+        // Title, search and the chips under it stay put; only what is under
+        // them scrolls, like the library (George, 0.5.7).
+        return Column(
+          children: [
             // Clear of the status bar on phones (George: the title sat in it).
-            SliverSafeArea(
-              bottom: false,
-              sliver: SliverToBoxAdapter(child: header),
-            ),
+            SafeArea(bottom: false, child: header),
             if (!expanded)
-              SliverPadding(
+              Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                sliver: SliverToBoxAdapter(child: search),
+                child: search,
               ),
             if (err != null)
-              SliverPadding(
+              Padding(
                 padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-                sliver: SliverToBoxAdapter(
-                  child: _Notice(
-                    icon: Icons.error_outline_rounded,
-                    tint: c.error,
-                    text: l.listenStreamFailed,
-                    onClose: () => s.player.streamError.value = null,
-                  ),
+                child: _Notice(
+                  icon: Icons.error_outline_rounded,
+                  tint: c.error,
+                  text: l.listenStreamFailed,
+                  onClose: () => s.player.streamError.value = null,
                 ),
               ),
-            ..._content(context),
-            const SliverToBoxAdapter(child: SizedBox(height: 24)),
+            ?chips,
+            Expanded(
+              child: CustomScrollView(
+                physics: const BouncingScrollPhysics(
+                  parent: AlwaysScrollableScrollPhysics(),
+                ),
+                slivers: [
+                  ..._content(context),
+                  // Clear of the bottom bar the page runs behind.
+                  SliverToBoxAdapter(
+                    child: SizedBox(
+                      height: 24 + MediaQuery.paddingOf(context).bottom,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ],
         );
       },
     );
 
-    if (!expanded) return body;
+    final cat = _category;
+    final main = cat == null
+        ? body
+        : PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop) _setCategory(null);
+            },
+            child: _CategoryView(
+              key: ValueKey(cat.id),
+              category: cat,
+              onBack: () => _setCategory(null),
+            ),
+          );
+    if (!expanded) return main;
     // Windows / wide: results, and what is playing on the end side.
     return Row(
       children: [
-        Expanded(child: body),
+        Expanded(child: main),
         SizedBox(
           width: 340,
           child: Padding(
@@ -296,6 +342,51 @@ class _ListenScreenState extends State<ListenScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  /// The chips under the search box, part of the fixed top (0.5.7): the
+  /// result filters over results, the quick searches before any search.
+  Widget? _chips(BuildContext context) {
+    final l = S.of(context);
+    if (offline || searching || problem != null) return null;
+    if (results != null) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final (f, label) in [
+                (_Filter.songs, l.listenSongs),
+                (_Filter.podcasts, l.listenPodcasts),
+                (_Filter.long, l.listenLong),
+              ])
+                _FilterChip(
+                  label: label,
+                  on: filters.contains(f),
+                  onTap: () => setState(
+                    () => filters.contains(f)
+                        ? filters.remove(f)
+                        : filters.add(f),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+    }
+    if (!CategoryPrefs(context.services.settings).enabled) return null;
+    return Padding(
+      padding: const EdgeInsets.only(top: 12, bottom: 2),
+      child: _PopularChips(
+        onTap: (t) {
+          field.text = t;
+          _submit(t);
+        },
+      ),
     );
   }
 
@@ -347,31 +438,6 @@ class _ListenScreenState extends State<ListenScreen> {
     if (all != null) {
       final list = _visible(all);
       return [
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
-          sliver: SliverToBoxAdapter(
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final (f, label) in [
-                  (_Filter.songs, l.listenSongs),
-                  (_Filter.podcasts, l.listenPodcasts),
-                  (_Filter.long, l.listenLong),
-                ])
-                  _FilterChip(
-                    label: label,
-                    on: filters.contains(f),
-                    onTap: () => setState(
-                      () => filters.contains(f)
-                          ? filters.remove(f)
-                          : filters.add(f),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
         if (list.isEmpty)
           SliverFillRemaining(
             hasScrollBody: false,
@@ -400,7 +466,7 @@ class _ListenScreenState extends State<ListenScreen> {
                   child: _ResultRow(
                     result: list[i],
                     big: context.isExpanded,
-                    onPlay: () => _play(list[i], list),
+                    onPlay: () => _play(list[i]),
                   ),
                 );
               },
@@ -424,9 +490,26 @@ class _ListenScreenState extends State<ListenScreen> {
           ),
       ];
     }
-    // Nothing searched yet: what was played lately, and two short notes.
+    // Nothing searched yet: quick searches and categories (unless turned
+    // off), what was played lately, and two short notes.
     final recent = s.listen.recent;
+    final prefs = CategoryPrefs(s.settings);
+    final cats = prefs.enabled ? prefs.shown : const <ListenCategory>[];
     return [
+      if (prefs.enabled) ...[
+        if (cats.isNotEmpty) ...[
+          const SliverPadding(
+            padding: EdgeInsets.fromLTRB(20, 14, 8, 6),
+            sliver: SliverToBoxAdapter(child: _ExploreHeader()),
+          ),
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            sliver: SliverToBoxAdapter(
+              child: _ExploreGrid(categories: cats, onOpen: _setCategory),
+            ),
+          ),
+        ],
+      ],
       if (recent.isNotEmpty) ...[
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(20, 18, 16, 10),
@@ -463,10 +546,8 @@ class _ListenScreenState extends State<ListenScreen> {
               physics: const BouncingScrollPhysics(),
               itemCount: recent.length,
               separatorBuilder: (_, _) => const SizedBox(width: 12),
-              itemBuilder: (context, i) => _RecentCard(
-                result: recent[i],
-                onTap: () => _play(recent[i], recent),
-              ),
+              itemBuilder: (context, i) =>
+                  _RecentCard(result: recent[i], onTap: () => _play(recent[i])),
             ),
           ),
         ),
@@ -617,6 +698,10 @@ final listenSaving = ValueNotifier<Set<String>>(const {});
 /// Saved in this run, so the button can say so.
 final listenSavedNow = ValueNotifier<Set<String>>(const {});
 
+/// The download behind each save, so the button follows it to the end
+/// (George: "saved" showed while it was still downloading).
+final listenSavedIds = ValueNotifier<Map<String, int>>(const {});
+
 String _saveKey(ListenResult r, bool video) =>
     '${r.id}|${video ? 'video' : 'audio'}';
 
@@ -630,8 +715,19 @@ Future<void> saveListened(
   final key = _saveKey(r, video);
   if (listenSaving.value.contains(key)) return;
   if (listenSavedNow.value.contains(key)) {
-    showSnack(context, l.listenSaved);
-    return;
+    // A download that stopped: let the tap try again.
+    final id = listenSavedIds.value[key];
+    final failed = s.engine.queue.any(
+      (i) =>
+          i.id == id &&
+          (i.state == DownloadState.failed ||
+              i.state == DownloadState.cancelled),
+    );
+    if (!failed) {
+      showSnack(context, l.listenSaved);
+      return;
+    }
+    listenSavedNow.value = {...listenSavedNow.value}..remove(key);
   }
   listenSaving.value = {...listenSaving.value, key};
   showSnack(context, l.listenSaving);
@@ -642,6 +738,9 @@ Future<void> saveListened(
     switch (check) {
       case AddAlreadyQueued(:final item) when item.kind == wanted:
         done = l.alreadyDownloading;
+        if (item.id != null) {
+          listenSavedIds.value = {...listenSavedIds.value, key: item.id!};
+        }
       case final AddSite site:
         // Already saved: ask, like the add sheet (George).
         final dup = site.duplicateInLibrary;
@@ -681,6 +780,9 @@ Future<void> saveListened(
         if (replacing?.id != null && added.id != null) {
           replaceWhenDone(s.settings, added.id!, replacing!.id!);
         }
+        if (added.id != null) {
+          listenSavedIds.value = {...listenSavedIds.value, key: added.id!};
+        }
         done = l.listenSaved;
       default:
         throw StateError('not a site: $check');
@@ -714,10 +816,29 @@ class ListenSaveButton extends StatelessWidget {
     final r = ListenResult.fromItem(item);
     final key = _saveKey(r, video);
     return ListenableBuilder(
-      listenable: Listenable.merge([listenSaving, listenSavedNow]),
+      listenable: Listenable.merge([
+        listenSaving,
+        listenSavedNow,
+        listenSavedIds,
+        context.services.engine,
+      ]),
       builder: (context, _) {
         final busy = listenSaving.value.contains(key);
         final saved = listenSavedNow.value.contains(key);
+        // Follow the download: percent while it runs, "in your library"
+        // only once it has finished.
+        final id = listenSavedIds.value[key];
+        final job = id == null
+            ? null
+            : context.services.engine.queue
+                  .where((i) => i.id == id)
+                  .firstOrNull;
+        final failed =
+            job != null &&
+            (job.state == DownloadState.failed ||
+                job.state == DownloadState.cancelled);
+        final running = job != null && job.state.inQueue && !failed;
+        final done = saved && !running && !failed;
         return OutlinedButton.icon(
           style: OutlinedButton.styleFrom(
             minimumSize: Size(0, height),
@@ -740,16 +861,39 @@ class ListenSaveButton extends StatelessWidget {
                       color: c.primaryStrong,
                     ),
                   )
+                : running
+                ? SizedBox.square(
+                    key: const ValueKey('running'),
+                    dimension: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.2,
+                      value: job.fraction,
+                      color: c.primaryStrong,
+                      backgroundColor: c.primary.withValues(alpha: 0.2),
+                    ),
+                  )
                 : Icon(
-                    saved ? Icons.check_circle_rounded : Icons.download_rounded,
-                    key: ValueKey(saved),
+                    done
+                        ? Icons.check_circle_rounded
+                        : failed
+                        ? Icons.refresh_rounded
+                        : Icons.download_rounded,
+                    key: ValueKey((done, failed)),
                   ),
           ),
           label: Text(
             busy
                 ? l.listenSavingShort
-                : saved
-                ? l.listenSavedShort
+                : running
+                ? (job.fraction == null
+                      ? l.listenSavedShort
+                      : l.listenDownloadingShort(
+                          context.fmt.percent(job.fraction!),
+                        ))
+                : failed
+                ? l.listenSaveFailedShort
+                : done
+                ? l.listenInLibraryShort
                 : (video ? l.listenSaveVideo : l.listenSaveAudio),
           ),
           onPressed: busy ? null : () => saveListened(context, r, video: video),
@@ -1510,11 +1654,19 @@ class _NowPlayingPane extends StatelessWidget {
                                 minimumSize: const Size(60, 60),
                               ),
                               onPressed: pc.toggle,
-                              icon: Icon(
-                                p.playing
-                                    ? Icons.pause_rounded
-                                    : Icons.play_arrow_rounded,
-                              ),
+                              icon: pc.loading
+                                  ? const SizedBox.square(
+                                      dimension: 26,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2.6,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : Icon(
+                                      p.playing
+                                          ? Icons.pause_rounded
+                                          : Icons.play_arrow_rounded,
+                                    ),
                             ),
                             const SizedBox(width: 14),
                             IconButton.outlined(
@@ -1550,16 +1702,26 @@ Future<void> watchStream(BuildContext context, Item item) async {
     final v = await s.listen.resolveVideo(item);
     if (!context.mounted) return;
     final same = PlayerController.sameItem(pc.current, item);
-    if (same) {
-      item.positionMs = pc.player.position.inMilliseconds;
-      await pc.pause();
-    }
+    if (same) item.positionMs = pc.player.position.inMilliseconds;
+    // The sound keeps playing while the picture loads; it stops the moment
+    // the picture starts, from the same spot (George: switch was slow).
     final asAudio = await nav.push<bool>(
-      MaterialPageRoute(
-        builder: (_) =>
-            VideoScreen(item: item, streamUrl: v.url, headers: v.headers),
+      PageRouteBuilder(
+        transitionDuration: const Duration(milliseconds: 180),
+        reverseTransitionDuration: const Duration(milliseconds: 150),
+        pageBuilder: (_, _, _) => VideoScreen(
+          item: item,
+          streamUrl: v.url,
+          headers: v.headers,
+          startAt: same ? () => pc.player.position : null,
+          onStarted: same ? () => unawaited(pc.pause()) : null,
+        ),
+        transitionsBuilder: (_, a, _, child) =>
+            FadeTransition(opacity: a, child: child),
       ),
     );
+    // Closed before the picture started: the sound may still be playing.
+    if (same && pc.player.playing) return;
     if (same && PlayerController.sameItem(pc.current, item)) {
       await pc.seek(Duration(milliseconds: item.positionMs));
       if (wasPlaying || asAudio == true) unawaited(pc.player.play());
@@ -1581,6 +1743,34 @@ class ListenModeSwitch extends StatefulWidget {
 
 class _ListenModeSwitchState extends State<ListenModeSwitch> {
   bool busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _prepare();
+  }
+
+  @override
+  void didUpdateWidget(ListenModeSwitch old) {
+    super.didUpdateWidget(old);
+    if (old.item.url != widget.item.url) _prepare();
+  }
+
+  Timer? _prep;
+
+  // Ready the video while the person looks at the player.
+  void _prepare() {
+    _prep?.cancel();
+    _prep = Timer(const Duration(seconds: 2), () {
+      if (mounted) unawaited(context.services.listen.prepareVideo(widget.item));
+    });
+  }
+
+  @override
+  void dispose() {
+    _prep?.cancel();
+    super.dispose();
+  }
 
   Future<void> _video() async {
     if (busy) return;
@@ -1705,7 +1895,12 @@ class ListenSuggestions extends StatelessWidget {
     super.key,
     this.compact = false,
     this.inline = false,
+    this.revealed,
   });
+
+  /// Inline only: rows rise in one after another when this turns true
+  /// (George: as the list is scrolled into view).
+  final ValueListenable<bool>? revealed;
 
   /// Under the phone player: a plain column inside the page's own scroll.
   final bool inline;
@@ -1729,8 +1924,10 @@ class ListenSuggestions extends StatelessWidget {
         );
         Widget row(int i) {
           void play() {
-            final queue = [for (final r in list.skip(i)) r.toItem()];
-            unawaited(s.player.play(queue.first, queue));
+            // Alone, so «التالي» keeps following this list as it refreshes
+            // with the new song's suggestions.
+            final item = list[i].toItem();
+            unawaited(s.player.play(item, [item]));
           }
 
           if (!compact) return _ResultRow(result: list[i], onPlay: play);
@@ -1803,7 +2000,15 @@ class ListenSuggestions extends StatelessWidget {
                   child: empty,
                 )
               else
-                for (var i = 0; i < list.length; i++) row(i)
+                for (var i = 0; i < list.length; i++)
+                  revealed == null
+                      ? row(i)
+                      : _RevealRow(
+                          key: ValueKey('reveal-${list[i].id}'),
+                          shown: revealed!,
+                          index: i,
+                          child: row(i),
+                        )
             else
               Expanded(
                 child: list.isEmpty
@@ -1816,6 +2021,71 @@ class ListenSuggestions extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// One up-next row that rises and fades in, a beat after the one above,
+/// each time [shown] turns true.
+class _RevealRow extends StatefulWidget {
+  const _RevealRow({
+    super.key,
+    required this.shown,
+    required this.index,
+    required this.child,
+  });
+  final ValueListenable<bool> shown;
+  final int index;
+  final Widget child;
+
+  @override
+  State<_RevealRow> createState() => _RevealRowState();
+}
+
+class _RevealRowState extends State<_RevealRow> {
+  bool on = false;
+  Timer? _t;
+
+  @override
+  void initState() {
+    super.initState();
+    on = widget.shown.value;
+    widget.shown.addListener(_changed);
+  }
+
+  void _changed() {
+    _t?.cancel();
+    if (!widget.shown.value) {
+      if (on) setState(() => on = false);
+      return;
+    }
+    // A short beat per row, capped so a long list doesn't drag.
+    _t = Timer(Duration(milliseconds: 60 * widget.index.clamp(0, 10)), () {
+      if (mounted) setState(() => on = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    widget.shown.removeListener(_changed);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (context.reduceMotion) return widget.child;
+    const d = Duration(milliseconds: 420);
+    return AnimatedSlide(
+      offset: on ? Offset.zero : const Offset(0, 0.35),
+      duration: d,
+      curve: Curves.easeOutCubic,
+      child: AnimatedOpacity(
+        opacity: on ? 1 : 0,
+        duration: d,
+        curve: Curves.easeOut,
+        child: widget.child,
+      ),
     );
   }
 }

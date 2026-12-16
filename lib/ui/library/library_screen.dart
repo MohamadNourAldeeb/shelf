@@ -9,8 +9,17 @@ import '../../l10n/app_localizations.dart';
 import '../widgets/common.dart';
 import '../widgets/fx.dart';
 import 'item_actions.dart';
+import 'library_pages.dart';
+import 'playlist_sheets.dart';
 import '../widgets/tours.dart';
 import '../widgets/tour.dart';
+
+/// Library v2 (0.5.8): a home with sections, each opening its own page.
+enum LibPage { hub, all, audio, video, device, playlist }
+
+/// True while a Library page other than its home is open, so back returns
+/// to the Library home instead of going to Home (shell.dart).
+final libraryPageOpen = ValueNotifier<bool>(false);
 
 /// S2 Library: search, filter, sort, selection; list + detail pane on
 /// expanded width (§10.2).
@@ -33,6 +42,8 @@ class LibraryScreenState extends State<LibraryScreen> {
   final searchFocus = FocusNode();
   final Set<int> selected = {};
   int? paneItemId;
+  LibPage page = LibPage.hub;
+  int? playlistId;
 
   @override
   void initState() {
@@ -53,7 +64,10 @@ class LibraryScreenState extends State<LibraryScreen> {
   }
 
   void startSearch() {
-    setState(() => searching = true);
+    setState(() {
+      if (page != LibPage.all) _setPage(LibPage.all);
+      searching = true;
+    });
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => searchFocus.requestFocus(),
     );
@@ -65,35 +79,100 @@ class LibraryScreenState extends State<LibraryScreen> {
     setState(() => searching = false);
   }
 
-  Future<void> _chooseSort() async {
-    final s = context.services;
-    final l = S.of(context);
-    final choice = await showModalBottomSheet<LibrarySort>(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: RadioGroup<LibrarySort>(
-          groupValue: s.library.sort,
-          onChanged: (v) => Navigator.pop(ctx, v),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final (v, label) in [
-                (LibrarySort.dateAdded, l.sortDate),
-                (LibrarySort.name, l.sortName),
-                (LibrarySort.size, l.sortSize),
-                (LibrarySort.duration, l.sortDuration),
-              ])
-                RadioListTile<LibrarySort>(value: v, title: Text(label)),
-            ],
-          ),
-        ),
-      ),
-    );
-    if (choice != null) s.library.setSort(choice);
+  void _setPage(LibPage p, {int? playlist}) {
+    page = p;
+    playlistId = playlist;
+    libraryPageOpen.value = p != LibPage.hub;
+  }
+
+  /// Opens a section page; [filter] sets the flat list's filter.
+  void open(LibPage p, {int? playlist, LibraryFilter? filter}) {
+    final lib = context.services.library;
+    setState(() {
+      selected.clear();
+      _setPage(p, playlist: playlist);
+    });
+    final f = filter ?? LibraryFilter.all;
+    if (lib.filter != f) lib.setFilter(f);
+  }
+
+  /// Back to the Library home, leaving search and selection.
+  void back() {
+    final lib = context.services.library;
+    if (searching) {
+      searchField.clear();
+      lib.search('');
+    }
+    setState(() {
+      searching = false;
+      selected.clear();
+      paneItemId = null;
+      _setPage(LibPage.hub);
+    });
+    if (lib.filter != LibraryFilter.all) lib.setFilter(LibraryFilter.all);
+  }
+
+  /// Search within a section: the flat list, filtered to it.
+  void _searchIn(LibraryFilter f) {
+    open(LibPage.all, filter: f);
+    startSearch();
   }
 
   @override
+  void deactivate() {
+    libraryPageOpen.value = false;
+    super.deactivate();
+  }
+
+  @override
+  void activate() {
+    super.activate();
+    libraryPageOpen.value = page != LibPage.hub;
+  }
+
+  Future<void> _chooseSort() => chooseLibrarySort(context);
+
+  @override
   Widget build(BuildContext context) {
+    final Widget body = switch (page) {
+      LibPage.hub => LibraryHub(
+        onOpen: open,
+        onSearch: startSearch,
+        onSort: _chooseSort,
+        onGoHome: widget.onGoHome,
+      ),
+      LibPage.audio => AudioPage(
+        onBack: back,
+        onSearch: () => _searchIn(LibraryFilter.audio),
+      ),
+      LibPage.video => VideoPage(
+        onBack: back,
+        onSearch: () => _searchIn(LibraryFilter.video),
+      ),
+      LibPage.device => DevicePage(onBack: back),
+      LibPage.playlist => PlaylistPage(id: playlistId!, onBack: back),
+      LibPage.all => _allView(context),
+    };
+    return PopScope(
+      canPop: page == LibPage.hub,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (searching && page == LibPage.all) {
+          _endSearch();
+        } else if (selected.isNotEmpty) {
+          setState(selected.clear);
+        } else {
+          back();
+        }
+      },
+      child: KeyedSubtree(
+        key: ValueKey('${page.name}$playlistId'),
+        child: body,
+      ),
+    );
+  }
+
+  Widget _allView(BuildContext context) {
     final s = context.services;
     return ListenableBuilder(
       listenable: s.library,
@@ -170,6 +249,20 @@ class LibraryScreenState extends State<LibraryScreen> {
                   (ref: i.mediaRef!, mime: i.mime ?? ''),
               ]),
             ),
+          if (items.any(
+            (i) => selected.contains(i.id) && i.kind == MediaKind.audio,
+          ))
+            IconButton(
+              tooltip: l.libAddToPlaylist,
+              icon: const Icon(Icons.playlist_add_rounded),
+              onPressed: () async {
+                await showAddToPlaylist(context, [
+                  for (final i in items)
+                    if (selected.contains(i.id) && i.kind == MediaKind.audio) i,
+                ]);
+                if (mounted) setState(selected.clear);
+              },
+            ),
           IconButton(
             tooltip: l.delete,
             icon: Icon(Icons.delete_rounded, color: c.error),
@@ -214,12 +307,22 @@ class LibraryScreenState extends State<LibraryScreen> {
     } else {
       header = _bar(
         context,
+        leading: IconButton(
+          tooltip: l.cancel,
+          icon: const BackButtonIcon(),
+          onPressed: back,
+        ),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              l.navLibrary,
+              switch (lib.filter) {
+                LibraryFilter.all => l.libEverything,
+                LibraryFilter.audio => l.libAudio,
+                LibraryFilter.video => l.libVideos,
+                LibraryFilter.files => l.libFiles,
+              },
               style: context.text.headlineSmall!.copyWith(
                 fontWeight: FontWeight.w600,
                 height: 28 / 22,
@@ -365,13 +468,22 @@ class LibraryScreenState extends State<LibraryScreen> {
           ),
         );
       }
-      body = SingleChildScrollView(child: body);
+      body = SingleChildScrollView(
+        padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+        child: body,
+      );
     } else {
       body = ListView.builder(
         physics: const BouncingScrollPhysics(
           parent: AlwaysScrollableScrollPhysics(),
         ),
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+        // Clear of the bottom bar the page runs behind (0.5.7).
+        padding: EdgeInsets.fromLTRB(
+          16,
+          0,
+          16,
+          24 + MediaQuery.paddingOf(context).bottom,
+        ),
         itemCount: items.length,
         itemBuilder: (context, i) => Padding(
           padding: const EdgeInsets.only(bottom: 8),
@@ -581,4 +693,32 @@ class _LibraryRow extends StatelessWidget {
     }
     return row;
   }
+}
+
+/// The sort sheet, shared by every Library page.
+Future<void> chooseLibrarySort(BuildContext context) async {
+  final s = context.services;
+  final l = S.of(context);
+  final choice = await showModalBottomSheet<LibrarySort>(
+    context: context,
+    builder: (ctx) => SafeArea(
+      child: RadioGroup<LibrarySort>(
+        groupValue: s.library.sort,
+        onChanged: (v) => Navigator.pop(ctx, v),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (v, label) in [
+              (LibrarySort.dateAdded, l.sortDate),
+              (LibrarySort.name, l.sortName),
+              (LibrarySort.size, l.sortSize),
+              (LibrarySort.duration, l.sortDuration),
+            ])
+              RadioListTile<LibrarySort>(value: v, title: Text(label)),
+          ],
+        ),
+      ),
+    ),
+  );
+  if (choice != null) s.library.setSort(choice);
 }

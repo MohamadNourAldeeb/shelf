@@ -1,8 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+import '../core/request_hints.dart';
 import 'web_engine.dart';
 
 /// Something the in-app browser caught on the page: a playing video, an
@@ -14,12 +17,54 @@ class CaughtMedia {
     required this.page,
     required this.title,
     this.playing = false,
-  });
+    int? height,
+  }) : height = height ?? heightFromUrl(url);
   final String url;
   final bool audio;
   final String page;
   final String title;
   bool playing;
+
+  /// The picture's height (720, 1080...) when the page or the link says.
+  int? height;
+
+  /// "720p", for the list (George: say which quality each one is).
+  String? get quality => audio || height == null ? null : '${height}p';
+
+  static final _qualityToken = RegExp(
+    r'(?<![0-9])(2160|1440|1080|720|540|480|360|240|144)(p|_?hd|_?sd)?(?![0-9])',
+    caseSensitive: false,
+  );
+
+  /// A height written in the link (…_720p.mp4, /1080/, quality=480...).
+  static int? heightFromUrl(String url) {
+    final u = Uri.tryParse(url);
+    final path = u == null ? url : '${u.path}?${u.query}';
+    final m = _qualityToken.allMatches(path).lastOrNull;
+    return m == null ? null : int.tryParse(m.group(1)!);
+  }
+
+  /// One clip whatever the quality: the link without its quality token, so
+  /// the same video in 360p and 720p sits together in the list.
+  String get clip {
+    final u = Uri.tryParse(url);
+    final path = u == null ? url : '${u.host}${u.path}';
+    return path.replaceAll(_qualityToken, '#');
+  }
+
+  /// Size from a quick check of the link (null: not known yet or not told).
+  int? size;
+
+  /// The check found it dead (error, a web page, or a tiny preview / ad
+  /// clip): it is left out of the list (George: half the choices didn't
+  /// work).
+  bool bad = false;
+
+  /// One file, whatever the changing query (tokens, ranges) says.
+  String get key {
+    final u = Uri.tryParse(url);
+    return u == null ? url : '${u.host}${u.path}';
+  }
 
   bool get stream =>
       RegExp(r'\.(m3u8|mpd)(\?|#|$)', caseSensitive: false).hasMatch(url);
@@ -181,7 +226,71 @@ class BrowserTab {
           _sniffer.replaceFirst('__DESKTOP__', desktopMode ? 'true' : 'false'),
         )
         .catchError((_) {});
+    if (WebEngine.adBlock) e.run(_adHider).catchError((_) {});
+    e.run(_puller).catchError((_) {});
   }
+
+  /// Ad blocker, the visible part: hides the boxes ads leave behind (the
+  /// requests themselves are stopped natively on Android). Kept to selectors
+  /// that only ever mean ads, so no page loses real content.
+  /// Pull to refresh: a finger dragging down while the page (and whatever
+  /// it touched) is already at the very top. Sideways swipes and normal
+  /// scrolling never count. 160 px of pull, then let go, reloads.
+  static const _puller = r'''
+(function(){
+  if (window.__shelfPull) return;
+  window.__shelfPull = 1;
+  var x0 = 0, y0 = -1, d = 0;
+  function send(o){ try { ShelfSniff.postMessage(JSON.stringify(o)); } catch(e){} }
+  function atTop(t){
+    if ((window.scrollY || document.documentElement.scrollTop || 0) > 0) return false;
+    for (var e = t; e && e !== document.body && e !== document.documentElement; e = e.parentElement) {
+      if (e.scrollTop > 0) return false;
+    }
+    return true;
+  }
+  function reset(){ if (d > 0) send({k: 'pull', d: 0}); d = 0; }
+  var o = {passive: true, capture: true};
+  addEventListener('touchstart', function(ev){
+    d = 0;
+    if (ev.touches.length !== 1 || !atTop(ev.target)) { y0 = -1; return; }
+    x0 = ev.touches[0].clientX; y0 = ev.touches[0].clientY;
+  }, o);
+  addEventListener('touchmove', function(ev){
+    if (y0 < 0) return;
+    var dy = ev.touches[0].clientY - y0, dx = ev.touches[0].clientX - x0;
+    if (dy <= 0 || Math.abs(dx) > dy || !atTop(ev.target)) {
+      if (dy < -10 || Math.abs(dx) > 30) y0 = -1;
+      reset(); return;
+    }
+    var f = Math.min(1, dy / 160);
+    if (Math.abs(f - d) > 0.04 || (f === 1 && d !== 1)) { d = f; send({k: 'pull', d: f}); }
+  }, o);
+  addEventListener('touchend', function(){
+    if (y0 < 0) return;
+    y0 = -1;
+    if (d >= 1) { d = 0; send({k: 'pull', go: 1}); } else reset();
+  }, o);
+  addEventListener('touchcancel', function(){ y0 = -1; reset(); }, o);
+})();
+''';
+
+  static const _adHider = r'''
+(function(){
+  if (document.getElementById('shelf-ab')) return;
+  var s = document.createElement('style');
+  s.id = 'shelf-ab';
+  s.textContent = [
+    'ins.adsbygoogle', '.adsbygoogle', '[id^="google_ads_"]',
+    '[id^="div-gpt-ad"]', '[data-ad-slot]', '[data-google-query-id]',
+    'iframe[src*="doubleclick.net"]', 'iframe[src*="googlesyndication"]',
+    'iframe[id^="google_ads_iframe"]', 'iframe[src*="adservice"]',
+    'amp-ad', 'amp-embed[type="taboola"]', '.taboola', '[id^="taboola-"]',
+    '.OUTBRAIN', '[data-widget-id^="AR_"]'
+  ].join(',') + '{display:none!important}';
+  (document.head || document.documentElement).appendChild(s);
+})();
+''';
 
   void _onMessage(String raw) {
     try {
@@ -202,6 +311,17 @@ class BrowserTab {
           url = clean;
           title = t;
           _notify();
+        }
+        return;
+      }
+      if (kind == 'pull') {
+        // Pull to refresh (George): the page script measures the pull.
+        if (!identical(_session.tab, this)) return;
+        if (m['go'] == 1) {
+          _session.pull.value = 0;
+          unawaited(_engine?.reload());
+        } else {
+          _session.pull.value = ((m['d'] as num?) ?? 0).toDouble().clamp(0, 1);
         }
         return;
       }
@@ -227,6 +347,11 @@ class BrowserTab {
       final playing = m['p'] == true;
       final existing = caught.where((x) => x.url == u).firstOrNull;
       if (existing != null) {
+        final h = (m['h'] as num?)?.toInt() ?? 0;
+        if (h > 0 && existing.height != h) {
+          existing.height = h;
+          _notify();
+        }
         if (existing.playing != playing && kind != 'net') {
           existing.playing = playing;
           _notify();
@@ -234,24 +359,103 @@ class BrowserTab {
         return;
       }
       if (caught.length >= 40) return;
-      caught.add(
-        CaughtMedia(
-          url: u,
-          audio: m['a'] == true,
-          page: page,
-          title: t,
-          playing: playing,
-        ),
+      final h = (m['h'] as num?)?.toInt() ?? 0;
+      final media = CaughtMedia(
+        url: u,
+        audio: m['a'] == true,
+        page: page,
+        title: t,
+        playing: playing,
+        height: h > 0 ? h : null,
       );
+      // The same file under a fresh token or another byte range: keep one,
+      // the newest link (older tokens expire).
+      final twin = caught.where((x) => x.key == media.key).firstOrNull;
+      if (twin != null) {
+        media.playing = media.playing || twin.playing;
+        caught.remove(twin);
+      }
+      caught.add(media);
       _notify();
+      unawaited(_check(media));
     } catch (_) {}
   }
 
-  /// The caught list with what is playing first.
-  List<CaughtMedia> get ordered => [
-    ...caught.where((m) => m.playing),
-    ...caught.where((m) => !m.playing),
-  ];
+  /// The caught list without dead links: what is playing first, then the
+  /// biggest (the real video, not a preview).
+  List<CaughtMedia> get ordered {
+    final ok = caught.where((m) => !m.bad).toList();
+    // Clips in the order: the playing one first, then the biggest; inside
+    // a clip, its qualities from the best down.
+    int score(CaughtMedia m) => (m.playing ? 1 << 40 : 0) + (m.size ?? 0);
+    final best = <String, int>{};
+    for (final m in ok) {
+      best[m.clip] = math.max(best[m.clip] ?? 0, score(m));
+    }
+    ok.sort((a, b) {
+      if (a.clip != b.clip) {
+        final c = best[b.clip]!.compareTo(best[a.clip]!);
+        return c != 0 ? c : a.clip.compareTo(b.clip);
+      }
+      final h = (b.height ?? 0).compareTo(a.height ?? 0);
+      return h != 0 ? h : (b.size ?? 0).compareTo(a.size ?? 0);
+    });
+    return ok;
+  }
+
+  /// Below this a "video" is a preview, a thumbnail clip or an ad.
+  static const _tiny = 150 * 1000;
+
+  /// Asks for the link's first bytes the way the page would (its address
+  /// as referrer). Errors, web pages, tiny files and playlists that aren't
+  /// playlists are marked bad; the size is kept for the list.
+  Future<void> _check(CaughtMedia m) async {
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 8)
+      ..userAgent = await WebEngine.userAgent() ?? RequestHints.userAgent;
+    final cookies = await WebEngine.cookiesFor(m.url);
+    var bad = false;
+    int? size;
+    try {
+      final req = await client
+          .getUrl(Uri.parse(m.url))
+          .timeout(const Duration(seconds: 8));
+      if (m.page.startsWith('http')) {
+        req.headers.set(HttpHeaders.refererHeader, m.page);
+      }
+      if (cookies != null) req.headers.set(HttpHeaders.cookieHeader, cookies);
+      if (!m.stream) req.headers.set(HttpHeaders.rangeHeader, 'bytes=0-1');
+      final res = await req.close().timeout(const Duration(seconds: 8));
+      final type = res.headers.contentType?.mimeType ?? '';
+      if (res.statusCode >= 400 || type == 'text/html') {
+        bad = true;
+      } else if (m.stream) {
+        final head = await res
+            .take(1)
+            .map((b) => utf8.decode(b.take(64).toList(), allowMalformed: true))
+            .join()
+            .timeout(const Duration(seconds: 8));
+        bad = !(head.contains('#EXTM3U') || head.contains('<MPD'));
+      } else {
+        final range = res.headers.value(HttpHeaders.contentRangeHeader);
+        final total = range == null
+            ? null
+            : int.tryParse(range.split('/').last.trim());
+        size = total ?? (res.contentLength > 2 ? res.contentLength : null);
+        bad = size != null && size < _tiny;
+        await res.drain<void>().catchError((_) {});
+      }
+    } catch (_) {
+      // No answer is not proof it's dead (slow site): keep it.
+    } finally {
+      client.close(force: true);
+    }
+    if (!caught.contains(m)) return;
+    m
+      ..bad = bad
+      ..size = size;
+    _notify();
+  }
 
   /// The page is one video or song of a known site (YouTube...).
   bool get sitePage => isSiteMediaPage(url);
@@ -301,6 +505,15 @@ class BrowserSession extends ChangeNotifier {
 
   /// A page the rest of the app asked the browser to open ("open in Shelf").
   final ValueNotifier<String?> openRequest = ValueNotifier(null);
+
+  /// The person's own full-screen browsing (George, 0.4.7): only the page,
+  /// no address bar, toolbar or app navigation. The shell hides its bars
+  /// while this is on.
+  final ValueNotifier<bool> pageFull = ValueNotifier(false);
+
+  /// How far the page is being pulled down to reload, 0..1 (1 = let go
+  /// to reload).
+  final ValueNotifier<double> pull = ValueNotifier(0);
 
   /// Long presses (right clicks on Windows), for the screen to show its sheet.
   final StreamController<HeldTarget> _held = StreamController.broadcast();
@@ -383,7 +596,8 @@ class BrowserSession extends ChangeNotifier {
         RegExp(r'^[\w-]+(\.[\w-]+)+(:\d+)?([/?#].*)?$').hasMatch(t)) {
       return Uri.parse('https://$t');
     }
-    return Uri.https('duckduckgo.com', '/', {'q': t});
+    // Google (George). DuckDuckGo was the private-browsing default before.
+    return Uri.https('www.google.com', '/search', {'q': t});
   }
 
   Future<void> open(String input) => tab.open(input);
@@ -395,6 +609,8 @@ class BrowserSession extends ChangeNotifier {
     if (e == null || !tab.canGoBack) return false;
     return e.goBack();
   }
+
+  Future<bool> goForward() async => await tab._engine?.goForward() ?? false;
 
   Future<void> setDesktopMode(bool on) async {
     tab.desktopMode = on;
@@ -413,10 +629,15 @@ const _sniffer = r'''
   var MEDIA = /\.(m3u8|mpd|mp4|m4v|webm|mkv|mov|mp3|m4a|aac|ogg|oga|opus|wav|flac)(\?|#|$)/i;
   function abs(u){ try { return new URL(u, location.href).href; } catch(e){ return ''; } }
   function post(o){ try { o.page = location.href; o.t = document.title || ''; ShelfSniff.postMessage(JSON.stringify(o)); } catch(e){} }
-  function media(u, audio, playing, kind){
+  function media(u, audio, playing, kind, h){
     if (!u) return; u = abs(u);
     if (u.indexOf('http') !== 0) return;
-    post({k: kind || 'el', u: u, a: !!audio, p: !!playing});
+    post({k: kind || 'el', u: u, a: !!audio, p: !!playing, h: h || 0});
+  }
+  function label(el){
+    var v = el.getAttribute('size') || el.getAttribute('res') || el.getAttribute('label') ||
+      el.getAttribute('data-quality') || el.getAttribute('data-res') || el.getAttribute('title') || '';
+    var m = /(\d{3,4})/.exec(v); return m ? parseInt(m[1], 10) : 0;
   }
   var lastHere = '';
   function scan(){
@@ -427,9 +648,14 @@ const _sniffer = r'''
       (function(m){
         var audio = m.tagName === 'AUDIO';
         var playing = !m.paused && !m.ended && m.readyState > 1;
-        media(m.currentSrc || m.src, audio, playing);
+        var cur = m.currentSrc || m.src;
+        media(cur, audio, playing, 'el', audio ? 0 : (m.videoHeight || label(m)));
         var ss = m.querySelectorAll('source');
-        for (var j = 0; j < ss.length; j++) media(ss[j].src, audio || AUDIO.test(ss[j].src), playing);
+        for (var j = 0; j < ss.length; j++) {
+          var su = abs(ss[j].src);
+          media(ss[j].src, audio || AUDIO.test(ss[j].src), playing && su === cur, 'el',
+            audio ? 0 : (su === cur && m.videoHeight ? m.videoHeight : label(ss[j])));
+        }
         if (!m.__shelf) {
           m.__shelf = 1;
           ['play','playing','pause','ended','loadedmetadata'].forEach(function(ev){ m.addEventListener(ev, scan); });

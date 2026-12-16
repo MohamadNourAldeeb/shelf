@@ -87,6 +87,10 @@ DownloadException errorForStatus(
       httpStatus: status,
     );
   }
+  // A signed link that ran out mid-download often answers 410 Gone.
+  if (status == 410 && resumed) {
+    return DownloadException(ErrorCode.linkExpired, detail, httpStatus: status);
+  }
   if (status == 404 || status == 410) {
     return DownloadException(ErrorCode.notFound, detail, httpStatus: status);
   }

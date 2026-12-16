@@ -1,19 +1,18 @@
-import 'dart:io';
-
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/services.dart';
+import '../../convert/convert_strings.dart';
 import '../../core/text.dart';
 import '../../core/theme/tokens.dart';
-import '../../core/save_folders.dart';
 import '../../data/models.dart';
-import '../../engine/cover_art.dart';
 import '../../l10n/app_localizations.dart';
 import '../../platform/platform_bridge.dart';
+import '../convert/convert_screen.dart';
 import '../player/player_screen.dart';
 import '../player/video_screen.dart';
 import '../widgets/common.dart';
+import 'playlist_sheets.dart';
 
 /// Tap on a finished item: audio plays in the in-app player (background
 /// playback), video opens in the device's default player (FR-40).
@@ -46,90 +45,6 @@ Future<void> playOrOpen(
   } else {
     await openVideo(context, item);
   }
-}
-
-/// "Convert to audio" (George, 0.4.0): the video's sound as a new audio
-/// file in the library. The video stays as it is.
-Future<void> convertToAudio(BuildContext context, Item video) async {
-  final s = context.services;
-  final l = S.of(context);
-  final messenger = ScaffoldMessenger.of(context);
-  final nav = Navigator.of(context, rootNavigator: true);
-  showDialog<void>(
-    context: context,
-    barrierDismissible: false,
-    builder: (context) => AlertDialog(
-      content: Row(
-        children: [
-          const SizedBox(
-            width: 24,
-            height: 24,
-            child: CircularProgressIndicator(strokeWidth: 2.5),
-          ),
-          const SizedBox(width: 16),
-          Expanded(child: Text(l.convertingToAudio)),
-        ],
-      ),
-    ),
-  );
-  String? error;
-  try {
-    final dir = await s.bridge.partialsDir();
-    await dir.create(recursive: true);
-    final out = await s.bridge.extractAudio(
-      video.mediaRef!,
-      '${dir.path}/audio_${video.id}_${DateTime.now().millisecondsSinceEpoch}',
-    );
-    if (out == null) {
-      error = l.convertFailed;
-    } else {
-      final title = l.audioCopyTitle(video.title);
-      final mime = out.ext == 'm4a'
-          ? 'audio/mp4'
-          : out.ext == 'ogg'
-          ? 'audio/ogg'
-          : 'audio/webm';
-      final ref = await s.bridge.publish(
-        partialPath: out.path,
-        fileName: '$title.${out.ext}',
-        mime: mime,
-        kind: MediaKind.audio,
-        root: s.settings.saveRoot,
-        platform: s.settings.perPlatform ? platformFolder(video.url) : null,
-      );
-      final now = DateTime.now();
-      final item = await s.repo.insert(
-        Item(
-          url: video.url,
-          // Its own key, so adding the video's link again still finds the video.
-          normalizedUrl: '${video.normalizedUrl}#audio',
-          finalUrl: video.finalUrl,
-          title: title,
-          extension: out.ext,
-          mime: mime,
-          kind: MediaKind.audio,
-          state: DownloadState.completed,
-          totalBytes: out.bytes,
-          downloadedBytes: out.bytes,
-          mediaRef: ref,
-          durationMs: out.durationMs ?? video.durationMs,
-          createdAt: now,
-          completedAt: now,
-          queueOrder: 0,
-        ),
-      );
-      // Same cover as the video.
-      final cover = Covers.pathFor(video.id!);
-      if (cover != null && Covers.has(video.id!)) {
-        await Covers.save(item.id!, await File(cover).readAsBytes());
-      }
-      await s.library.refresh();
-    }
-  } catch (e) {
-    error = '${l.convertFailed}\n$e';
-  }
-  nav.pop();
-  messenger.showSnackBar(SnackBar(content: Text(error ?? l.convertDone)));
 }
 
 Future<void> openExternally(BuildContext context, Item item) async {
@@ -294,13 +209,29 @@ class ItemDetails extends StatelessWidget {
                 s.player.play(item, [item]);
               },
             ),
+          ],
+          // «إضافة إلى قائمة» (0.5.8): the audio goes into one of «قوائمي».
+          if (item.kind == MediaKind.audio) ...[
             const SizedBox(height: 8),
             OutlinedButton.icon(
-              icon: const Icon(Icons.music_note_rounded),
-              label: Text(l.convertToAudio),
+              icon: const Icon(Icons.playlist_add_rounded),
+              label: Text(l.libAddToPlaylist),
+              onPressed: () {
+                final host = Navigator.of(context).overlay!.context;
+                close();
+                showAddToPlaylist(host, [item]);
+              },
+            ),
+          ],
+          // «تحويل وقص» (0.4.6): MP3/M4A, or a part as video, MP3 or GIF.
+          if (item.kind.isMedia) ...[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.content_cut_rounded),
+              label: Text(ConvertStrings.of(context).openAction),
               onPressed: () {
                 close();
-                convertToAudio(context, item);
+                openConvert(context, item);
               },
             ),
           ],

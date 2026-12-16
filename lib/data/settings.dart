@@ -9,6 +9,13 @@ enum DefaultFormat { ask, video, audioOnly }
 
 enum AppLanguage { system, ar, en }
 
+/// When deferred downloads start (0.5): inside the night window, or at one
+/// time of day.
+enum DeferMode { night, time }
+
+/// When the data saver lowers the quality (0.5).
+enum SaverMode { auto, mobileOnly, always }
+
 /// FR-45 settings, stored on-device in the `settings` table.
 class Settings extends ChangeNotifier {
   Settings._(this._db, this._values);
@@ -135,6 +142,10 @@ class Settings extends ChangeNotifier {
   bool get sidebarOpen => _get('sidebar') != 'false';
   set sidebarOpen(bool v) => _set('sidebar', v);
 
+  /// The in-app browser's ad blocker (on by default, George).
+  bool get adBlock => _get('adBlock') != 'false';
+  set adBlock(bool v) => _set('adBlock', v);
+
   /// FR-5b: floating bubble over other apps (Android, off by default).
   bool get bubble => _get('bubble') == 'true';
   set bubble(bool v) => _set('bubble', v);
@@ -143,6 +154,121 @@ class Settings extends ChangeNotifier {
   int get lockAfterSeconds => int.tryParse(_get('lockAfter') ?? '') ?? 60;
   set lockAfterSeconds(int v) => _set('lockAfter', v);
 
+  /// Desktop: a typed proxy ('' = use Windows' own, see NetProxy).
+  String get proxy => _get('proxy') ?? '';
+  set proxy(String v) => _set('proxy', v.trim());
+
+  // ---- download scheduling (0.5) ------------------------------------------
+
+  DeferMode get deferMode =>
+      _enum(DeferMode.values, 'schedMode', DeferMode.night);
+  set deferMode(DeferMode v) => _set('schedMode', v.name);
+
+  /// The night window, in minutes after midnight. Default 1:00 to 7:00.
+  int get nightFrom => int.tryParse(_get('schedFrom') ?? '') ?? 60;
+  set nightFrom(int v) => _set('schedFrom', v % 1440);
+  int get nightTo => int.tryParse(_get('schedTo') ?? '') ?? 420;
+  set nightTo(int v) => _set('schedTo', v % 1440);
+
+  /// "At a set time": minutes after midnight. Default 2:00.
+  int get deferAt => int.tryParse(_get('schedAt') ?? '') ?? 120;
+  set deferAt(int v) => _set('schedAt', v % 1440);
+
+  /// Scheduled downloads run only while charging (on by default, design).
+  bool get schedCharging => _get('schedCharge') != 'false';
+  set schedCharging(bool v) => _set('schedCharge', v);
+
+  /// Scheduled downloads run only on Wi-Fi (unmetered).
+  bool get schedWifi => _get('schedWifi') == 'true';
+  set schedWifi(bool v) => _set('schedWifi', v);
+
+  /// Daily data cap for all downloads; 0 = no cap.
+  bool get capOn => _get('capOn') == 'true';
+  set capOn(bool v) => _set('capOn', v);
+  int get capMb => int.tryParse(_get('capMb') ?? '') ?? 2000;
+  set capMb(int v) => _set('capMb', v);
+  int? get capBytes => capOn && capMb > 0 ? capMb * 1000 * 1000 : null;
+
+  /// Bytes downloaded today ([usageDay] is yyyy-mm-dd). Written without
+  /// telling listeners: it changes every second.
+  String get usageDay => _get('usageDay') ?? '';
+  int get usageBytes => int.tryParse(_get('usageBytes') ?? '') ?? 0;
+  Future<void> saveUsage(String day, int bytes) async {
+    _values['usageDay'] = day;
+    _values['usageBytes'] = '$bytes';
+    await _db.insert('settings', {
+      'key': 'usageDay',
+      'value': day,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+    await _db.insert('settings', {
+      'key': 'usageBytes',
+      'value': '$bytes',
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  /// "Override the cap" was pressed on this day (yyyy-mm-dd).
+  String get capOverrideDay => _get('capOverride') ?? '';
+  set capOverrideDay(String v) => _set('capOverride', v);
+
+  /// The exact-alarm permission was asked for once already.
+  bool get exactAlarmAsked => _get('exactAsked') == 'true';
+  set exactAlarmAsked(bool v) => _set('exactAsked', v);
+
+  // ---- data saver (0.5) ---------------------------------------------------
+
+  bool get saverOn => _get('saver') == 'true';
+  set saverOn(bool v) => _set('saver', v);
+
+  SaverMode get saverMode =>
+      _enum(SaverMode.values, 'saverMode', SaverMode.auto);
+  set saverMode(SaverMode v) => _set('saverMode', v.name);
+
+  /// The highest video height while saving: 360, 480 (default) or 720.
+  int get saverHeight => int.tryParse(_get('saverHeight') ?? '') ?? 480;
+  set saverHeight(int v) => _set('saverHeight', v);
+
+  /// Smaller thumbnails in search and results.
+  bool get saverThumbs => _get('saverThumbs') != 'false';
+  set saverThumbs(bool v) => _set('saverThumbs', v);
+
+  /// Bytes saved this month ([saverMonth] is yyyy-mm).
+  String get saverMonth => _get('saverMonth') ?? '';
+  int get saverBytes => int.tryParse(_get('saverBytes') ?? '') ?? 0;
+  void addSaved(String month, int bytes) {
+    final base = saverMonth == month ? saverBytes : 0;
+    if (saverMonth != month) _set('saverMonth', month);
+    _set('saverBytes', base + bytes);
+  }
+
   double get playbackSpeed => double.tryParse(_get('speed') ?? '') ?? 1.0;
   set playbackSpeed(double v) => _set('speed', v);
+
+  // ---- widgets (C47) ------------------------------------------------------
+
+  /// Android: the «حديث اليوم» home-screen widget is offered (on by default).
+  bool get hadithWidget => _get('hadithWidget') != 'false';
+  set hadithWidget(bool v) => _set('hadithWidget', v);
+
+  /// Windows desktop widgets: «حديث اليوم» and «يُشغَّل الآن» (off until
+  /// turned on from Settings or the tray), kept above other windows, and the
+  /// player's small size.
+  bool get deskHadith => _get('deskHadith') == 'true';
+  set deskHadith(bool v) => _set('deskHadith', v);
+  bool get deskPlayer => _get('deskPlayer') == 'true';
+  set deskPlayer(bool v) => _set('deskPlayer', v);
+  bool get deskPinned => _get('deskPinned') == 'true';
+  set deskPinned(bool v) => _set('deskPinned', v);
+  bool get deskPlayerMini => _get('deskMini') == 'true';
+  set deskPlayerMini(bool v) => _set('deskMini', v);
+
+  /// Where a desktop widget was left ("x,y" in screen pixels).
+  (int, int)? deskPosition(String widget) {
+    final parts = (_get('deskPos.$widget') ?? '').split(',');
+    if (parts.length != 2) return null;
+    final x = int.tryParse(parts[0]), y = int.tryParse(parts[1]);
+    return x == null || y == null ? null : (x, y);
+  }
+
+  void setDeskPosition(String widget, int x, int y) =>
+      _set('deskPos.$widget', '$x,$y');
 }

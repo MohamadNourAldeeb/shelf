@@ -6,6 +6,7 @@ import '../../core/text.dart';
 import '../../core/theme/tokens.dart';
 import '../../data/models.dart';
 import '../../l10n/app_localizations.dart';
+import '../home/home_screen.dart' show showSnack;
 import '../library/item_actions.dart';
 import '../widgets/common.dart' show CoverImage;
 import '../widgets/fx.dart';
@@ -184,14 +185,23 @@ class MiniPlayer extends StatelessWidget {
                                     duration: context.motion(Tok.short),
                                     transitionBuilder: (child, a) =>
                                         ScaleTransition(scale: a, child: child),
-                                    child: Icon(
-                                      p.playing
-                                          ? Icons.pause_rounded
-                                          : Icons.play_arrow_rounded,
-                                      key: ValueKey(p.playing),
-                                      color: c.bg,
-                                      size: 24,
-                                    ),
+                                    child: s.player.loading
+                                        ? SizedBox.square(
+                                            key: const ValueKey('loading'),
+                                            dimension: 20,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2.4,
+                                              color: c.bg,
+                                            ),
+                                          )
+                                        : Icon(
+                                            p.playing
+                                                ? Icons.pause_rounded
+                                                : Icons.play_arrow_rounded,
+                                            key: ValueKey(p.playing),
+                                            color: c.bg,
+                                            size: 24,
+                                          ),
                                   ),
                                 ),
                               ),
@@ -332,7 +342,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           child: AnimatedContainer(
             duration: context.motion(Tok.short),
             height: 36,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 8),
             decoration: BoxDecoration(
               color: on ? c.primaryTint : c.surface,
               borderRadius: BorderRadius.circular(999),
@@ -340,19 +350,31 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 color: on ? c.primaryStrong.withValues(alpha: 0.45) : c.divider,
               ),
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 16, color: on ? c.primaryStrong : c.textSoft),
-                const SizedBox(width: 6),
-                Text(
-                  label,
-                  style: context.text.labelMedium!.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: on ? c.primaryStrong : c.textSoft,
-                  ),
+            // One row of four (George): each chip takes a quarter, and a
+            // long label shrinks to fit rather than wrapping.
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      icon,
+                      size: 16,
+                      color: on ? c.primaryStrong : c.textSoft,
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      label,
+                      maxLines: 1,
+                      style: context.text.labelMedium!.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: on ? c.primaryStrong : c.textSoft,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         );
@@ -386,6 +408,18 @@ class _PlayerScreenState extends State<PlayerScreen> {
               SafeArea(
                 child: _UpNextScroll(
                   enabled: stream,
+                  // At the top, pulling down moves the player down, as on
+                  // a downloaded song (George: from the middle of the cover).
+                  onPull: (dy) =>
+                      setState(() => _drag = (_drag + dy).clamp(0, 600)),
+                  onPullEnd: (v) {
+                    if (_drag == 0) return;
+                    if (_drag > 120 || v > 700) {
+                      Navigator.of(context).maybePop();
+                    } else {
+                      setState(() => _drag = 0);
+                    }
+                  },
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
                     child: Column(
@@ -439,8 +473,23 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                 ),
                               ),
                               if (stream)
-                                // Saving is the big button below (George).
-                                const SizedBox(width: 44)
+                                // Saving is the big button below; the
+                                // corner shares the link at once (George).
+                                _HeaderButton(
+                                  icon: Icons.share_rounded,
+                                  tooltip: l.share,
+                                  onTap: () async {
+                                    final copied = await s.bridge.shareText(
+                                      item.title.isEmpty ||
+                                              item.title == item.url
+                                          ? item.url
+                                          : '${item.title}\n${item.url}',
+                                    );
+                                    if (copied && context.mounted) {
+                                      showSnack(context, l.linkCopied);
+                                    }
+                                  },
+                                )
                               else
                                 _HeaderButton(
                                   icon: Icons.more_horiz_rounded,
@@ -688,14 +737,27 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                                   child: child,
                                                 ),
                                               ),
-                                          child: Icon(
-                                            p.playing
-                                                ? Icons.pause_rounded
-                                                : Icons.play_arrow_rounded,
-                                            key: ValueKey(p.playing),
-                                            color: c.onPrimary,
-                                            size: 40,
-                                          ),
+                                          child: pc.loading
+                                              ? SizedBox.square(
+                                                  key: const ValueKey(
+                                                    'loading',
+                                                  ),
+                                                  dimension: 34,
+                                                  child:
+                                                      CircularProgressIndicator(
+                                                        strokeWidth: 3.2,
+                                                        color: c.onPrimary,
+                                                      ),
+                                                )
+                                              : Icon(
+                                                  p.playing
+                                                      ? Icons.pause_rounded
+                                                      : Icons
+                                                            .play_arrow_rounded,
+                                                  key: ValueKey(p.playing),
+                                                  color: c.onPrimary,
+                                                  size: 40,
+                                                ),
                                         ),
                                       ),
                                     ),
@@ -723,88 +785,96 @@ class _PlayerScreenState extends State<PlayerScreen> {
                           ListenSaveButton(item: item),
                         ],
                         const SizedBox(height: 16),
-                        Wrap(
-                          alignment: WrapAlignment.center,
-                          spacing: 6,
-                          runSpacing: 6,
+                        Row(
                           children: [
-                            PopupMenuButton<double>(
-                              tooltip: l.playerSpeed,
-                              initialValue: p.speed,
-                              onSelected: pc.setSpeed,
-                              itemBuilder: (_) => [
-                                for (final v in const [
-                                  0.75,
-                                  1.0,
-                                  1.25,
-                                  1.5,
-                                  1.75,
-                                  2.0,
-                                ])
-                                  PopupMenuItem(
-                                    value: v,
-                                    child: Text('${f.digits('$v')}×'),
+                            Expanded(
+                              child: PopupMenuButton<double>(
+                                tooltip: l.playerSpeed,
+                                initialValue: p.speed,
+                                onSelected: pc.setSpeed,
+                                itemBuilder: (_) => [
+                                  for (final v in const [
+                                    0.75,
+                                    1.0,
+                                    1.25,
+                                    1.5,
+                                    1.75,
+                                    2.0,
+                                  ])
+                                    PopupMenuItem(
+                                      value: v,
+                                      child: Text('${f.digits('$v')}×'),
+                                    ),
+                                ],
+                                child: IgnorePointer(
+                                  child: chip(
+                                    icon: Icons.speed_rounded,
+                                    label: '${f.digits('${p.speed}')}×',
+                                    on: p.speed != 1.0,
+                                    onTap: () {},
                                   ),
-                              ],
-                              child: IgnorePointer(
-                                child: chip(
-                                  icon: Icons.speed_rounded,
-                                  label: '${f.digits('${p.speed}')}×',
-                                  on: p.speed != 1.0,
-                                  onTap: () {},
                                 ),
                               ),
                             ),
-                            chip(
-                              icon: Icons.repeat_one_rounded,
-                              label: l.repeatOne,
-                              on: pc.repeatOne,
-                              onTap: pc.toggleRepeat,
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: chip(
+                                icon: Icons.repeat_one_rounded,
+                                label: l.repeatOne,
+                                on: pc.repeatOne,
+                                onTap: pc.toggleRepeat,
+                              ),
                             ),
-                            chip(
-                              icon: Icons.shuffle_rounded,
-                              label: l.shuffle,
-                              on: pc.shuffle,
-                              onTap: pc.toggleShuffle,
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: chip(
+                                icon: Icons.shuffle_rounded,
+                                label: l.shuffle,
+                                on: pc.shuffle,
+                                onTap: pc.toggleShuffle,
+                              ),
                             ),
-                            PopupMenuButton<int>(
-                              tooltip: l.sleepTimer,
-                              onSelected: (m) => switch (m) {
-                                0 => pc.cancelSleep(),
-                                -1 => pc.setSleep(null, endOfTrack: true),
-                                _ => pc.setSleep(Duration(minutes: m)),
-                              },
-                              itemBuilder: (_) => [
-                                PopupMenuItem(
-                                  value: 0,
-                                  child: Text(l.sleepOff),
-                                ),
-                                for (final m in const [15, 30, 45, 60])
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: PopupMenuButton<int>(
+                                tooltip: l.sleepTimer,
+                                onSelected: (m) => switch (m) {
+                                  0 => pc.cancelSleep(),
+                                  -1 => pc.setSleep(null, endOfTrack: true),
+                                  _ => pc.setSleep(Duration(minutes: m)),
+                                },
+                                itemBuilder: (_) => [
                                   PopupMenuItem(
-                                    value: m,
-                                    child: Text(l.sleepMinutes(f.integer(m))),
+                                    value: 0,
+                                    child: Text(l.sleepOff),
                                   ),
-                                PopupMenuItem(
-                                  value: -1,
-                                  child: Text(l.sleepEndOfTrack),
-                                ),
-                              ],
-                              child: IgnorePointer(
-                                child: chip(
-                                  icon: Icons.bedtime_rounded,
-                                  label: pc.sleepAt != null
-                                      ? l.sleepShort(
-                                          f.eta(
-                                            pc.sleepAt!.difference(
-                                              DateTime.now(),
+                                  for (final m in const [15, 30, 45, 60])
+                                    PopupMenuItem(
+                                      value: m,
+                                      child: Text(l.sleepMinutes(f.integer(m))),
+                                    ),
+                                  PopupMenuItem(
+                                    value: -1,
+                                    child: Text(l.sleepEndOfTrack),
+                                  ),
+                                ],
+                                child: IgnorePointer(
+                                  child: chip(
+                                    icon: Icons.bedtime_rounded,
+                                    label: pc.sleepAt != null
+                                        ? l.sleepShort(
+                                            f.eta(
+                                              pc.sleepAt!.difference(
+                                                DateTime.now(),
+                                              ),
                                             ),
-                                          ),
-                                        )
-                                      : pc.sleepAtEndOfTrack
-                                      ? l.sleepEndOfTrack
-                                      : l.sleepTimer,
-                                  on: sleeping,
-                                  onTap: () {},
+                                          )
+                                        : pc.sleepAtEndOfTrack
+                                        ? l.sleepEndOfTrack
+                                        : l.sleepTimer,
+                                    on: sleeping,
+                                    onTap: () {},
+                                  ),
                                 ),
                               ),
                             ),
@@ -1099,49 +1169,248 @@ class _SeekBarState extends State<_SeekBar> {
 
 /// «استمع» on a phone: the player fills the screen and «التالي» waits
 /// under it, one scroll down (George). Library songs keep the fixed page.
-class _UpNextScroll extends StatelessWidget {
-  const _UpNextScroll({required this.enabled, required this.child});
+class _UpNextScroll extends StatefulWidget {
+  const _UpNextScroll({
+    required this.enabled,
+    required this.child,
+    required this.onPull,
+    required this.onPullEnd,
+  });
   final bool enabled;
   final Widget child;
 
+  /// Pulled down past the top by this many pixels.
+  final ValueChanged<double> onPull;
+
+  /// The pull ended, with its downward speed.
+  final ValueChanged<double> onPullEnd;
+
+  @override
+  State<_UpNextScroll> createState() => _UpNextScrollState();
+}
+
+class _UpNextScrollState extends State<_UpNextScroll> {
+  final _scroll = ScrollController();
+
+  /// The up-next list is on screen: its rows rise in (George).
+  final _revealed = ValueNotifier<bool>(false);
+
+  /// The big controls have scrolled away: a small bar stays on top.
+  final _pinned = ValueNotifier<bool>(false);
+  double _height = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    final y = _scroll.offset;
+    if (y > _height * 0.18) {
+      _revealed.value = true;
+    } else if (y < 8) {
+      // Back at the top: they rise in again next time.
+      _revealed.value = false;
+    }
+    _pinned.value = y > _height * 0.55;
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    _revealed.dispose();
+    _pinned.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
-    if (!enabled) return child;
+    if (!widget.enabled) return widget.child;
     final c = context.colors;
     final l = S.of(context);
     return LayoutBuilder(
-      builder: (context, box) => SingleChildScrollView(
-        child: Column(
-          children: [
-            SizedBox(height: box.maxHeight - 28, child: child),
-            // A peek so the list below is found.
-            SizedBox(
-              height: 28,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.keyboard_arrow_down_rounded,
-                    size: 18,
-                    color: c.textMuted,
+      builder: (context, box) {
+        _height = box.maxHeight;
+        final list = NotificationListener<ScrollNotification>(
+          onNotification: (n) {
+            // The player keeps the pull; this widget is rebuilt meanwhile,
+            // so nothing is remembered here.
+            if (n is OverscrollNotification &&
+                n.overscroll < 0 &&
+                n.dragDetails != null) {
+              widget.onPull(-n.overscroll);
+            } else if (n is ScrollEndNotification) {
+              widget.onPullEnd(n.dragDetails?.velocity.pixelsPerSecond.dy ?? 0);
+            }
+            return false;
+          },
+          child: SingleChildScrollView(
+            controller: _scroll,
+            // Clamping, so a pull at the top reaches the player, not a bounce.
+            physics: const ClampingScrollPhysics(),
+            child: Column(
+              children: [
+                SizedBox(height: box.maxHeight - 28, child: widget.child),
+                // A peek so the list below is found.
+                SizedBox(
+                  height: 28,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        size: 18,
+                        color: c.textMuted,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        l.listenUpNext,
+                        style: context.text.labelMedium!.copyWith(
+                          color: c.textMuted,
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 4),
-                  Text(
-                    l.listenUpNext,
-                    style: context.text.labelMedium!.copyWith(
-                      color: c.textMuted,
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                  child: ListenSuggestions(inline: true, revealed: _revealed),
+                ),
+              ],
+            ),
+          ),
+        );
+        return Stack(
+          children: [
+            Positioned.fill(child: list),
+            PositionedDirectional(
+              start: 12,
+              end: 12,
+              top: 6,
+              child: ValueListenableBuilder<bool>(
+                valueListenable: _pinned,
+                builder: (context, on, bar) => IgnorePointer(
+                  ignoring: !on,
+                  child: AnimatedSlide(
+                    offset: on ? Offset.zero : const Offset(0, -0.4),
+                    duration: context.motion(Tok.short),
+                    curve: Curves.easeOutCubic,
+                    child: AnimatedOpacity(
+                      opacity: on ? 1 : 0,
+                      duration: context.motion(Tok.short),
+                      child: bar,
                     ),
+                  ),
+                ),
+                child: _PinnedControls(
+                  onTap: () => _scroll.animateTo(
+                    0,
+                    duration: const Duration(milliseconds: 450),
+                    curve: Curves.easeOutCubic,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// The small bar that stays on top while the up-next list is read:
+/// cover, title, and previous / play / next (George).
+class _PinnedControls extends StatelessWidget {
+  const _PinnedControls({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.services;
+    final l = S.of(context);
+    final c = context.colors;
+    final pc = s.player;
+    return ListenableBuilder(
+      listenable: pc,
+      builder: (context, _) {
+        final item = pc.current;
+        if (item == null) return const SizedBox.shrink();
+        return Material(
+          color: c.raised,
+          elevation: 6,
+          shadowColor: Colors.black54,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: BorderSide(color: c.divider),
+          ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 6, 6, 6),
+              child: Row(
+                children: [
+                  StreamCover(url: item.thumbUrl, size: 44, radius: 12),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          item.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.text.titleSmall!.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        if ((item.artist ?? '').isNotEmpty)
+                          Text(
+                            item.artist!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: context.text.labelSmall!.copyWith(
+                              color: c.textSoft,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: l.previous,
+                    onPressed: pc.hasPrevious ? pc.previous : null,
+                    icon: const Icon(Icons.skip_previous_rounded),
+                  ),
+                  IconButton.filled(
+                    tooltip: l.playPause,
+                    onPressed: pc.toggle,
+                    icon: pc.loading
+                        ? SizedBox.square(
+                            dimension: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.4,
+                              color: c.onPrimary,
+                            ),
+                          )
+                        : Icon(
+                            pc.player.playing
+                                ? Icons.pause_rounded
+                                : Icons.play_arrow_rounded,
+                          ),
+                  ),
+                  IconButton(
+                    tooltip: l.next,
+                    onPressed: pc.hasNext ? pc.next : null,
+                    icon: const Icon(Icons.skip_next_rounded),
                   ),
                 ],
               ),
             ),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 8, 16, 24),
-              child: ListenSuggestions(inline: true),
-            ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }

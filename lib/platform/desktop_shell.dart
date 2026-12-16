@@ -11,6 +11,8 @@ import 'package:local_notifier/local_notifier.dart';
 import 'package:tray_manager/legacy.dart';
 import 'package:window_manager/legacy.dart';
 
+import '../desktop_widgets/widget_hub.dart';
+
 /// Labels for the tray menu, in the app's language.
 typedef TrayLabels = ({
   String open,
@@ -19,6 +21,9 @@ typedef TrayLabels = ({
   String resumeAll,
   String quit,
   String tooltip,
+  String deskHadith,
+  String deskPlayer,
+  String deskPinned,
 });
 
 /// Windows integration around the main window (design §10): tray icon and
@@ -33,7 +38,12 @@ class DesktopShell with TrayListener {
     required this.onPlayPause,
     required this.onNext,
     required this.onPrevious,
+    this.widgets,
   });
+
+  /// The desktop widgets, ticked on and off from the tray (C47).
+  final DesktopWidgets? widgets;
+  TrayLabels? _labels;
 
   final VoidCallback onAddLink;
   final VoidCallback onPauseAll;
@@ -78,8 +88,16 @@ class DesktopShell with TrayListener {
     await setLabels(labels);
   }
 
+  /// Redraws the menu, e.g. after a widget was closed from its own ✕.
+  Future<void> refreshMenu() async {
+    final l = _labels;
+    if (l != null) await setLabels(l);
+  }
+
   Future<void> setLabels(TrayLabels l) async {
     if (!Platform.isWindows) return;
+    _labels = l;
+    final w = widgets;
     await trayManager.setToolTip(l.tooltip);
     await trayManager.setContextMenu(
       Menu(
@@ -101,6 +119,33 @@ class DesktopShell with TrayListener {
             label: l.resumeAll,
             onClick: (_) => onResumeAll(),
           ),
+          if (w != null) ...[
+            MenuItem.separator(),
+            MenuItem.checkbox(
+              key: 'deskHadith',
+              label: l.deskHadith,
+              checked: w.isOn(DeskWidget.hadith),
+              onClick: (_) => w.setOn(
+                DeskWidget.hadith,
+                !w.isOn(DeskWidget.hadith),
+              ),
+            ),
+            MenuItem.checkbox(
+              key: 'deskPlayer',
+              label: l.deskPlayer,
+              checked: w.isOn(DeskWidget.player),
+              onClick: (_) => w.setOn(
+                DeskWidget.player,
+                !w.isOn(DeskWidget.player),
+              ),
+            ),
+            MenuItem.checkbox(
+              key: 'deskPinned',
+              label: l.deskPinned,
+              checked: w.pinned,
+              onClick: (_) => w.setPinned(!w.pinned),
+            ),
+          ],
           MenuItem.separator(),
           MenuItem(key: 'quit', label: l.quit, onClick: (_) => onQuit()),
         ],

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/format.dart';
+import 'data_saver.dart';
 import '../data/item_repository.dart';
 import '../data/settings.dart';
 import '../engine/download_engine.dart';
@@ -10,6 +11,9 @@ import '../listen/listen.dart';
 import '../platform/platform_bridge.dart';
 import '../player/player_controller.dart';
 import 'library_controller.dart';
+import 'device_music.dart';
+import 'playlist_controller.dart';
+import '../data/playlists.dart';
 
 /// Everything the UI needs, created once in main().
 class Services {
@@ -38,7 +42,14 @@ class Services {
           ..engine = engine
           ..player = player
           ..library = library;
+    // A deleted file leaves its playlists (the rows cascade away).
+    // Playlists show item titles and lengths, so they follow the Library.
+    // With no playlists yet there is nothing to update.
+    library.addListener(() {
+      if (s.playlists.lists.isNotEmpty) s.playlists.refresh();
+    });
     player.resolveStream = s.listen.resolve;
+    player.fallbackStream = s.listen.fallbackAudio;
     player.streamNext = s.listen.nextFor;
     player.streamAutoplay = () => s.listen.autoplay;
     // "Replace" in the duplicate prompt: the old copy goes once the new one
@@ -71,10 +82,21 @@ class Services {
   late final LibraryController library;
 
   /// The Listen tab: YouTube search and streaming (0.4.1).
-  late final ListenService listen = ListenService(
-    bridge: bridge,
-    settings: settings,
-  );
+  late final ListenService listen =
+      ListenService(bridge: bridge, settings: settings)
+        ..maxVideoHeight = (() => saver.cap(720) ?? 720)
+        ..findSaved = (url, id) => repo.findSaved(url, youtubeId: id);
+
+  /// «قوائمي» (0.5.8): the user's own playlists.
+  late final PlaylistController playlists = PlaylistController(
+    PlaylistRepository(repo.db),
+  )..refresh();
+
+  /// «أغاني على جهازك» (0.5.8): songs already on the device.
+  late final DeviceMusic device = DeviceMusic(bridge);
+
+  /// Data saver (0.5): lower quality on a weak connection or mobile data.
+  late final DataSaver saver = DataSaver(settings: settings, bridge: bridge);
 
   /// Replaced when the language or the OS digit setting changes.
   ShelfFormat format = ShelfFormat(arabicUnits: true, arabicDigits: true);

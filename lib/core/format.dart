@@ -58,7 +58,7 @@ class ShelfFormat {
 
   /// Decimal (1000-based) sizes, the same convention Android's file manager uses.
   String bytes(int? value) {
-    if (value == null) return arabicUnits ? 'مو معروف' : 'unknown';
+    if (value == null) return arabicUnits ? 'غير معروف' : 'unknown';
     var v = value.toDouble();
     var unit = 0;
     while (v >= 1000 && unit < _units.length - 1) {

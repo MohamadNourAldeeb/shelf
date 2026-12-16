@@ -33,6 +33,18 @@ class SiteTransfer implements ActiveTransfer {
   @override
   List<Segment> get segments => const [];
 
+  /// yt-dlp and the fast engine keep their own resume state on disk.
+  @override
+  int get durableBytes => downloaded;
+
+  @override
+  List<Segment> get durableSegments => const [];
+
+  final _stopped = Completer<void>();
+
+  @override
+  Future<void> get stopped => _stopped.future;
+
   @override
   int get downloaded {
     final total = item.totalBytes;
@@ -51,6 +63,14 @@ class SiteTransfer implements ActiveTransfer {
 
   @override
   Future<void> run() async {
+    try {
+      await _run();
+    } finally {
+      if (!_stopped.isCompleted) _stopped.complete();
+    }
+  }
+
+  Future<void> _run() async {
     await Directory(dir).create(recursive: true);
     _sub = bridge.siteProgress.where((p) => p.id == item.id).listen((p) {
       if (p.fraction >= 0) _fraction = p.fraction.clamp(0, 1);

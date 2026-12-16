@@ -2,6 +2,8 @@
 // native API (nativeapi) settles. Tracked in docs/DECISIONS.md.
 // ignore_for_file: deprecated_member_use
 
+import '../engine/list_search.dart';
+
 import 'dart:async';
 import 'dart:io';
 
@@ -14,7 +16,9 @@ import 'package:window_manager/legacy.dart';
 import '../core/save_folders.dart';
 import '../core/urls.dart';
 import '../data/models.dart';
+import '../data/playlists.dart';
 import 'platform_bridge.dart';
+import 'power_windows.dart';
 import 'site_engine_desktop.dart';
 
 /// Windows (and, untested, Linux/macOS) implementation (section 3A).
@@ -95,7 +99,13 @@ class DesktopBridge implements PlatformBridge {
     final base = root == null || root.isEmpty
         ? _dirFor(kind)
         : p.join(root, customKindFolders[kind.name]!);
-    return sub == null ? base : p.join(base, safeFolderName(sub));
+    if (sub == null) return base;
+    // "YouTube/<playlist>" (0.5): one safe folder per part.
+    return p.joinAll([
+      base,
+      for (final part in sub.split('/'))
+        if (part.trim().isNotEmpty) safeFolderName(part),
+    ]);
   }
 
   @override
@@ -180,6 +190,12 @@ class DesktopBridge implements PlatformBridge {
   Future<void> share(List<({String ref, String mime})> files) async {}
 
   @override
+  Future<bool> shareText(String text) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    return true;
+  }
+
+  @override
   Future<void> showInFolder(String mediaRef) async {
     if (Platform.isWindows) {
       await Process.start('explorer.exe', ['/select,', mediaRef]);
@@ -245,6 +261,74 @@ class DesktopBridge implements PlatformBridge {
   @override
   String playableUri(String mediaRef) =>
       mediaRef.startsWith('http') ? mediaRef : Uri.file(mediaRef).toString();
+
+  static const _songExts = {
+    'mp3',
+    'm4a',
+    'aac',
+    'wav',
+    'flac',
+    'ogg',
+    'opus',
+    'wma',
+    'amr',
+  };
+
+  /// The user's Music folder (Windows: %USERPROFILE%\\Music), the parent
+  /// of رف's own Music\\Shelf.
+  Directory? get _userMusicDir {
+    final shelf = _musicDir;
+    final String path;
+    if (shelf != null) {
+      path = p.dirname(shelf);
+    } else {
+      final home =
+          Platform.environment['USERPROFILE'] ?? Platform.environment['HOME'];
+      if (home == null) return null;
+      path = p.join(home, 'Music');
+    }
+    final d = Directory(path);
+    return d.existsSync() ? d : null;
+  }
+
+  @override
+  Future<bool> deviceAudioAllowed() async => true;
+
+  @override
+  Future<bool> requestDeviceAudio() async => true;
+
+  @override
+  Future<List<DeviceSong>> deviceSongs() async {
+    final dir = _userMusicDir;
+    if (dir == null) return const [];
+    final out = <DeviceSong>[];
+    try {
+      await for (final e in dir.list(recursive: true, followLinks: false)) {
+        if (e is! File) continue;
+        final ext = p.extension(e.path).replaceFirst('.', '').toLowerCase();
+        if (!_songExts.contains(ext)) continue;
+        final rel = p.relative(e.path, from: dir.path);
+        // رف's own downloads are already in the Library.
+        if (_musicDir != null && p.isWithin(_musicDir!, e.path)) continue;
+        if (p.split(rel).first.toLowerCase() == 'shelf') continue;
+        final parent = p.basename(p.dirname(e.path));
+        int? size;
+        try {
+          size = e.lengthSync();
+        } catch (_) {}
+        out.add(
+          DeviceSong(
+            uri: e.path,
+            title: p.basenameWithoutExtension(e.path),
+            folder: parent,
+            bytes: size,
+          ),
+        );
+        if (out.length >= 5000) break;
+      }
+    } catch (_) {}
+    return out;
+  }
 
   // Desktop has no reliable change notification without native code; we
   // report online and let failed connections fall back to retries.
@@ -447,4 +531,39 @@ class DesktopBridge implements PlatformBridge {
 
   @override
   Stream<({String action, int? id})> get notificationActions => _actions.stream;
+
+  // ---- scheduled downloads (0.5) -----------------------------------------
+
+  @override
+  Future<bool> isCharging() async => windowsOnPower();
+
+  /// Checked once a minute: Windows has no event Dart can hear cheaply.
+  @override
+  Stream<bool> get chargingChanges => _chargingPoll ??= Stream<bool>.periodic(
+    const Duration(minutes: 1),
+    (_) => windowsOnPower(),
+  ).distinct().asBroadcastStream();
+  Stream<bool>? _chargingPoll;
+
+  @override
+  Future<void> scheduleWake({
+    DateTime? at,
+    bool charging = false,
+    bool unmetered = false,
+    bool resume = false,
+  }) async {}
+
+  @override
+  Future<bool> canScheduleExact() async => true;
+
+  @override
+  Future<void> requestExactAlarm() async {}
+
+  @override
+  Future<String> sitePlaylist(String url, {int? limit, bool dates = false}) =>
+      _siteEngine.playlist(url, limit: limit, dates: dates);
+
+  @override
+  Future<String> siteListSearch(String query, {required bool channels}) =>
+      _siteEngine.playlist(listSearchUrl(query, channels: channels), limit: 20);
 }

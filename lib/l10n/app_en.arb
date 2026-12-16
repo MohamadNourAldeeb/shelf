@@ -338,6 +338,44 @@
   "n_completedTitle": "Downloaded",
   "n_failedTitle": "Download failed",
   "n_allPaused": "Downloads paused",
+  "n_downloadingOf": "Downloading {running} of {count}",
+  "@n_downloadingOf": {
+    "placeholders": {
+      "running": {
+        "type": "String"
+      },
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "n_pausedShort": "Paused",
+  "n_pausedAt": "Stopped at {percent}. It picks up where it left off",
+  "@n_pausedAt": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "n_waitWifiShort": "Waiting for Wi-Fi",
+  "n_waitNetShort": "Waiting for internet",
+  "n_waitWifiHint": "Carries on by itself once you're on Wi-Fi",
+  "n_waitNetHint": "Carries on by itself once you're back online",
+  "n_queuedHint": "Starts after the current downloads",
+  "n_doneShort": "Done",
+  "n_failedShort": "Didn't finish",
+  "n_doneMany": "{count} downloads finished",
+  "@n_doneMany": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "n_inLibrary": "In your library",
+  "n_openApp": "Open Shelf",
+  "n_openLibrary": "Open library",
   "today": "Today",
   "yesterday": "Yesterday",
   "daysAgo": "{n} days ago",
@@ -556,6 +594,13 @@
   "browserDesktopBody": "For sites that hide the video on phones",
   "browserReload": "Reload page",
   "browserCopyPage": "Copy page link",
+  "browserForward": "Forward",
+  "browserFullscreen": "Full screen",
+  "browserExitFullscreen": "Exit full screen",
+  "browserAdBlock": "Ad blocker",
+  "browserAdBlockBody": "Stops ads and pages that open by themselves",
+  "browserAdBlocked": "{n} ads blocked on this page",
+  "browserPlayInShelf": "Play in Shelf",
   "browserBack": "Back",
   "browserOptions": "Options",
   "browserDownloadVideo": "Download video",
@@ -642,8 +687,8 @@
   "tourHomeLibraryBody": "Everything you downloaded, sorted into video, audio and files, and it keeps playing with the screen off.",
   "tourHomeSettingsTitle": "Make it yours",
   "tourHomeSettingsBody": "Choose where files go, the look, the language and the app lock in Settings.",
-  "tourLibFilterTitle": "Filter in a tap",
-  "tourLibFilterBody": "Pick video, audio or files to see only those.",
+  "tourLibFilterTitle": "Your sections",
+  "tourLibFilterBody": "Open your audio, videos or files, or the songs already on your device.",
   "tourLibSearchTitle": "Search",
   "tourLibSearchBody": "Type any word from the name.",
   "tourLibSortTitle": "Sort",
@@ -699,7 +744,7 @@
   "listenPaused": "Paused",
   "listenSave": "Save to library",
   "listenSaving": "Getting it ready to download…",
-  "listenSaved": "Added to downloads; it shows in your library when done",
+  "listenSaved": "Download started. It will be in your library when it finishes",
   "listenSaveFailed": "Couldn't save it now. Try again later.",
   "listenTo": "Listen to {title}",
   "listenNoResults": "Nothing found",
@@ -727,7 +772,17 @@
   "listenVideoFailed": "Couldn't get the video now. The sound keeps playing.",
   "listenAlreadySaved": "It's already in your library",
   "listenSavingShort": "Saving…",
-  "listenSavedShort": "Saved · in downloads",
+  "listenSavedShort": "Downloading…",
+  "listenDownloadingShort": "Downloading · {percent}",
+  "@listenDownloadingShort": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "listenInLibraryShort": "In your library",
+  "listenSaveFailedShort": "Download stopped · try again",
   "listenUpNext": "Up next",
   "listenAutoplay": "Autoplay",
   "listenUpNextEmpty": "Getting suggestions from YouTube…",
@@ -751,5 +806,582 @@
   },
   "linkCopied": "Link copied",
   "clearText": "Clear",
-  "vpnTip": "Tip: with a VPN on, YouTube may refuse downloads. If that happens, turn it off or exclude Shelf from it."
+  "vpnTip": "Tip: with a VPN on, YouTube may refuse downloads. If that happens, turn it off or exclude Shelf from it.",
+  "proxyTitle": "Proxy",
+  "proxyNone": "Automatic: no proxy is on in Windows",
+  "proxyAuto": "Automatic: {p}",
+  "@proxyAuto": {
+    "placeholders": {
+      "p": {
+        "type": "String"
+      }
+    }
+  },
+  "proxyManualOn": "Typed: {p}",
+  "@proxyManualOn": {
+    "placeholders": {
+      "p": {
+        "type": "String"
+      }
+    }
+  },
+  "proxyHelp": "Shelf follows the proxy set in Windows (v2rayN, Clash, Psiphon…). If downloads still fail, type the proxy address here. Leave it empty to go back to automatic. The in-app browser picks up a change after Shelf restarts.",
+  "proxyAutoButton": "Automatic",
+  "proxySave": "Save",
+  "proxyBad": "That address isn't valid. Example: 127.0.0.1:10809 or socks5://127.0.0.1:10808",
+  "listenExplore": "Explore",
+  "listenCustomize": "Customize",
+  "listenFromYoutube": "{sub} · from YouTube",
+  "listenAll": "All",
+  "listenPlayAll": "Play all",
+  "listenSearchIn": "Search in {name}",
+  "catSettingsTitle": "Quick categories",
+  "catSettingsCrumb": "Settings › Listen",
+  "catShowTitle": "Show categories in Listen",
+  "catShowBody": "Instant-search chips under the search box, and the Explore section",
+  "catPickTitle": "Choose what shows and its order",
+  "catCount": "{shown} of {total}",
+  "catAddCustom": "Add your own category by search term",
+  "catReset": "Restore default categories and order",
+  "catName": "Category name",
+  "catQuery": "Search term",
+  "catAdd": "Add",
+  "catNameHint": "e.g. Lectures",
+  "catQueryHint": "e.g. short lectures",
+  "settingsListenGroup": "Listen",
+  "@listenFromYoutube": {
+    "placeholders": {
+      "sub": {
+        "type": "String"
+      }
+    }
+  },
+  "@listenSearchIn": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@catCount": {
+    "placeholders": {
+      "shown": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduleButton": "Schedule",
+  "whenTitle": "When do you want it?",
+  "whenNow": "Now",
+  "whenNowBody": "Starts right away, as usual",
+  "whenTonight": "Tonight",
+  "whenStarts": "Starts {time}",
+  "@whenStarts": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "whileCharging": "while charging",
+  "whenCharger": "When charging",
+  "whenChargerBody": "Starts on its own when you plug in",
+  "whenAt": "At a set time",
+  "whenAtBody": "Pick the day and time",
+  "dayToday": "Today",
+  "dayTomorrow": "Tomorrow",
+  "dayAfter": "Day after",
+  "timeLabel": "Time",
+  "periodLabel": "Period",
+  "periodAm": "AM",
+  "periodPm": "PM",
+  "amShort": "AM",
+  "pmShort": "PM",
+  "scheduleConfirm": "Schedule download · {when}",
+  "@scheduleConfirm": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadNow": "Download now",
+  "scheduledDone": "Scheduled · {when}",
+  "@scheduledDone": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "tonightAt": "Tonight {time}",
+  "@tonightAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "todayAt": "Today {time}",
+  "@todayAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "tomorrowAt": "Tomorrow {time}",
+  "@tomorrowAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "dayAfterAt": "Day after tomorrow {time}",
+  "@dayAfterAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "timePassed": "That time has passed. Pick a later one.",
+  "sectionScheduled": "Scheduled",
+  "scheduleSettings": "Schedule settings",
+  "schedStartsTonight": "Starts tonight {time}",
+  "@schedStartsTonight": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "schedStartsCharger": "Starts when charging",
+  "schedStartsAt": "Starts {when}",
+  "@schedStartsAt": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "filesCount": "{count, plural, =1{1 file} other{{n} files}}",
+  "@filesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "onlyWhileCharging": "while charging only",
+  "onlyWifi": "Wi‑Fi only",
+  "startNow": "Start now",
+  "holdCharger": "Waiting for the charger",
+  "holdWifi": "Waiting for Wi‑Fi",
+  "capBannerTitle": "Today's limit reached ({size})",
+  "@capBannerTitle": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "capBannerBody": "Downloads stopped and go on tomorrow at {time}",
+  "@capBannerBody": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "capOverride": "Ignore limit",
+  "schedTitle": "Download schedule",
+  "schedSubtitle": "When deferred downloads start, and how much data they use",
+  "schedWhenTitle": "When do deferred downloads start?",
+  "schedNight": "At night",
+  "schedNightBody": "When the phone is usually not in use",
+  "fromLabel": "From",
+  "toLabel": "To",
+  "schedAtBody": "Pick the hour it starts",
+  "schedConditions": "Download conditions",
+  "schedChargingTitle": "While charging only",
+  "schedChargingBody": "Stops if the charger is unplugged and goes on when it is back",
+  "schedWifiTitle": "Wi‑Fi only",
+  "schedWifiBody": "Doesn't use mobile data",
+  "capTitle": "Data limit",
+  "capBody": "When reached, downloads stop and go on tomorrow",
+  "capNone": "No limit",
+  "usedToday": "Used today",
+  "usedOf": "{used} of {cap}",
+  "@usedOf": {
+    "placeholders": {
+      "used": {
+        "type": "String"
+      },
+      "cap": {
+        "type": "String"
+      }
+    }
+  },
+  "exactTitle": "Exact start times",
+  "exactBody": "Lets a download start on the minute. Without it, it may start a few minutes late.",
+  "exactAllow": "Allow",
+  "listPlaylist": "Playlist",
+  "listChannel": "Channel",
+  "videosCount": "{n} videos",
+  "@videosCount": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "tabVideo": "Video",
+  "tabAudio": "Audio only",
+  "qualityForAll": "Quality for every video",
+  "qualityBest": "Best",
+  "qualityNote": "If a video doesn't have it, the closest quality is used",
+  "listVideos": "Videos",
+  "listPicked": "{n} of {total}",
+  "@listPicked": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "selectAll": "Select all",
+  "selectNone": "Clear",
+  "folderByList": "Folder named after the list",
+  "folderPath": "Library › {name}",
+  "@folderPath": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "numberFiles": "Number the files in order",
+  "listDownload": "Download {n} videos · ≈ {size}",
+  "@listDownload": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "listDownloadAudio": "Download {n} audio files · ≈ {size}",
+  "@listDownloadAudio": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "scopeLatest": "Latest {n}",
+  "@scopeLatest": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "scopeMonth": "Last month",
+  "scopeAll": "All",
+  "listReading": "Reading the list…",
+  "listAdded": "{n} added to downloads",
+  "@listAdded": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "listNothing": "Pick at least one video",
+  "groupProgress": "{done} of {total} · {size}",
+  "@groupProgress": {
+    "placeholders": {
+      "done": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "groupSpeedEta": "{speed} · {eta} left",
+  "@groupSpeedEta": {
+    "placeholders": {
+      "speed": {
+        "type": "String"
+      },
+      "eta": {
+        "type": "String"
+      }
+    }
+  },
+  "groupSeeAll": "Show all videos ({n})",
+  "@groupSeeAll": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "fallbackNote": "{wanted} missing, got {got}",
+  "@fallbackNote": {
+    "placeholders": {
+      "wanted": {
+        "type": "String"
+      },
+      "got": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingShort": "Waiting",
+  "latestVideos": "Latest {n} videos",
+  "@latestVideos": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "groupAll": "Whole list",
+  "groupCancelAll": "Cancel the rest",
+  "saverTitle": "Data saver",
+  "saverSubtitle": "Lower quality on its own on a weak connection or a mobile plan",
+  "saverSwitch": "Data saver mode",
+  "saverActiveNow": "On now · {why}",
+  "@saverActiveNow": {
+    "placeholders": {
+      "why": {
+        "type": "String"
+      }
+    }
+  },
+  "saverIdle": "Ready · not needed now",
+  "saverOffState": "Off",
+  "connNow": "Connection now",
+  "savedMonth": "Saved this month",
+  "connWeak": "Weak",
+  "connMid": "Fair",
+  "connGood": "Good",
+  "connOffline": "Offline",
+  "connCellular": "Mobile data",
+  "connWifi": "Wi‑Fi",
+  "saverWhen": "When does it work?",
+  "saverAuto": "Automatically",
+  "saverAutoBody": "On a weak connection or on mobile data",
+  "saverMobile": "On mobile data only",
+  "saverMobileBody": "Not on Wi‑Fi",
+  "saverAlways": "Always",
+  "saverAlwaysBody": "Even on fast Wi‑Fi",
+  "saverMax": "Highest quality while saving",
+  "perHour": "≈ {size}/h",
+  "@perHour": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "saverMaxNote": "For watching and downloading. Audio downloads at 128k.",
+  "saverThumbs": "Lighter thumbnails",
+  "saverThumbsBody": "In search and results",
+  "saverToastWeak": "Weak connection, so we lowered the quality to {q}",
+  "@saverToastWeak": {
+    "placeholders": {
+      "q": {
+        "type": "String"
+      }
+    }
+  },
+  "saverToastMobile": "On mobile data, so we lowered the quality to {q}",
+  "@saverToastMobile": {
+    "placeholders": {
+      "q": {
+        "type": "String"
+      }
+    }
+  },
+  "saverToastBody": "Data saver · we'll raise it when it improves",
+  "saverPicked": "Data saver chose {q}",
+  "@saverPicked": {
+    "placeholders": {
+      "q": {
+        "type": "String"
+      }
+    }
+  },
+  "whyWeak": "weak connection",
+  "whyCellular": "mobile data",
+  "whyAlways": "always",
+  "catEditTags": "Suggestions inside the category",
+  "catTagsBody": "These chips show at the top of the category; each adds its words to the search. Drag to reorder.",
+  "catAddTag": "Add a suggestion",
+  "catTagLabel": "Chip name",
+  "catTagLabelHint": "e.g. Yasser Al-Dosari",
+  "catTagWords": "Search words (optional)",
+  "catTagWordsHelp": "Left empty, the chip name is used",
+  "catTagsEmpty": "No suggestions yet. Add the first chip.",
+  "catTagsReset": "Restore default suggestions",
+  "libAudio": "My audio",
+  "libDevice": "Songs on this device",
+  "libVideos": "Videos",
+  "libFiles": "Files",
+  "libMyPlaylists": "My playlists",
+  "libContinue": "Pick up where you left off",
+  "libRecent": "Recently added",
+  "libSeeAll": "See all",
+  "libOnDevice": "On this device",
+  "libFree": "{size} free",
+  "@libFree": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "libLeft": "{time} left",
+  "@libLeft": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "libClips": "{count, plural, =1{1 clip} other{{count} clips}}",
+  "@libClips": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "libVideoCount": "{count, plural, =1{1 video} other{{count} videos}}",
+  "@libVideoCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "libSongs": "{count, plural, =1{1 song} other{{count} songs}}",
+  "@libSongs": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "libFileCount": "{count, plural, =1{1 file} other{{count} files}}",
+  "@libFileCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "libFromPhone": "on the phone",
+  "libFromPc": "in your Music folder",
+  "libPlayAll": "Play all",
+  "libPlay": "Play",
+  "libAudioHeroTitle": "Everything you saved to listen to",
+  "libAudioHeroSub": "Works offline · picks up where you stopped",
+  "libUnfinished": "Not finished",
+  "libArtists": "Artists",
+  "libAllClips": "All clips",
+  "libAllVideos": "All videos",
+  "libWatching": "Watching",
+  "libUnwatched": "Not watched",
+  "libContinueWatching": "Continue watching",
+  "libDeviceHeroTitle": "The music already on your device",
+  "libDeviceHeroSub": "Played where it is · nothing is copied",
+  "libSongsTab": "Songs",
+  "libArtistsTab": "Artists",
+  "libAlbums": "Albums",
+  "libFolders": "Folders",
+  "libDevicePermTitle": "Let Shelf read your songs",
+  "libDevicePermBody": "To play the songs already on your phone inside Shelf. Nothing is copied or uploaded.",
+  "libDeviceAllow": "Allow",
+  "libDeviceDenied": "Permission denied. You can allow it in the phone's Settings › Apps › Shelf › Permissions.",
+  "libDeviceNone": "No songs found on this device",
+  "libNewPlaylist": "New playlist",
+  "libPlaylistName": "Playlist name",
+  "libCreate": "Create",
+  "libAddToPlaylist": "Add to playlist",
+  "libDone": "Done",
+  "libMine": "Made by you",
+  "libFromShelfN": "{n} from Shelf",
+  "@libFromShelfN": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "libFromDeviceN": "{n} from the device",
+  "@libFromDeviceN": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "libFromShelfTag": "in Shelf",
+  "libFromDeviceTag": "on the device",
+  "libAddSongs": "Add songs from your library or device",
+  "libDragToReorder": "Drag to reorder",
+  "libRenamePlaylist": "Rename playlist",
+  "libDeletePlaylist": "Delete playlist",
+  "libDeletePlaylistQ": "Delete “{name}”? The songs themselves stay in your library and on your device.",
+  "@libDeletePlaylistQ": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "libRemoveFromPlaylist": "Remove from playlist",
+  "libPlaylistEmpty": "This playlist is empty. Add songs from your library or device.",
+  "libPickSongs": "Pick songs",
+  "libAddN": "Add ({n})",
+  "@libAddN": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "libPlaylistsSaved": "Saved to {n} playlists",
+  "@libPlaylistsSaved": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "libEverything": "All files",
+  "libNoContinue": "Nothing in progress"
 }

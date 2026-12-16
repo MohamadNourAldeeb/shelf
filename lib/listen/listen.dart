@@ -124,7 +124,9 @@ List<ListenResult> parseSearch(String json) {
 }
 
 /// Picks the address to stream from `yt-dlp -J` (or NewPipe's) answer: the
-/// best sound-only stream, m4a first since every player reads it.
+/// best sound-only stream, m4a first since every player reads it. A video
+/// with several sound tracks (YouTube's auto-dubbing) plays its original
+/// one, never a dubbed or described one.
 ({String url, Map<String, String> headers, String ext}) pickAudioStream(
   String json,
 ) {
@@ -137,6 +139,8 @@ List<ListenResult> parseSearch(String json) {
       (f['abr'] as num?) ?? (f['tbr'] as num?) ?? 0;
   final audio = formats.where(audioOnly).toList()
     ..sort((a, b) {
+      final lang = languagePreference(b).compareTo(languagePreference(a));
+      if (lang != 0) return lang;
       final am = a['ext'] == 'm4a' ? 1 : 0;
       final bm = b['ext'] == 'm4a' ? 1 : 0;
       if (am != bm) return bm - am;
@@ -167,8 +171,9 @@ List<ListenResult> parseSearch(String json) {
 /// file with both, as sharp as 720p allows, MP4 first. Split DASH streams
 /// would need a muxer, so they are left out.
 ({String url, Map<String, String> headers, String ext}) pickVideoStream(
-  String json,
-) {
+  String json, {
+  int maxHeight = 720,
+}) {
   final root = jsonDecode(json) as Map<String, dynamic>;
   final muxed = _playable(root)
       .where(
@@ -182,7 +187,8 @@ List<ListenResult> parseSearch(String json) {
   int score(Map<String, dynamic> f) {
     final height = h(f);
     // Up to 720p the sharper the better; past it, smaller wins (data).
-    final fit = height <= 720 ? height : 720 - (height - 720);
+    // The data saver (0.5) lowers that ceiling.
+    final fit = height <= maxHeight ? height : maxHeight - (height - maxHeight);
     return fit * 2 + (f['ext'] == 'mp4' ? 1 : 0);
   }
 
@@ -248,6 +254,19 @@ class ListenService extends ChangeNotifier {
   final PlatformBridge bridge;
   final Settings settings;
 
+  /// A finished download of this link, if any (set by Services): played
+  /// from the phone, with no internet (George).
+  Future<Item?> Function(String url, String? youtubeId)? findSaved;
+
+  /// How long the library look may take before the song streams instead.
+  Duration savedLookupLimit = const Duration(seconds: 2);
+
+  /// Ids of videos playing from the library now, for the player's label.
+  final playingSaved = <String>{};
+
+  /// The highest picture height to stream (0.5: the data saver lowers it).
+  int Function() maxVideoHeight = () => 720;
+
   static const _recentKey = 'listenRecent';
   static const maxRecent = 12;
 
@@ -305,18 +324,74 @@ class ListenService extends ChangeNotifier {
     return json;
   }
 
+  /// The picture-and-sound stream, small, for when YouTube won't give the
+  /// sound-only one: the audio player plays its sound (George, 0.5.8).
+  Future<({String url, Map<String, String> headers})?> fallbackAudio(
+    Item item,
+  ) async {
+    try {
+      final s = pickVideoStream(await _infoFor(item.url), maxHeight: 360);
+      return (url: s.url, headers: s.headers);
+    } on FormatException {
+      return null;
+    }
+  }
+
   /// The picture stream for the video player. Android's quick answer may
   /// have no picture-and-sound stream; yt-dlp's full one is asked then.
   Future<({String url, Map<String, String> headers})> resolveVideo(
     Item item,
   ) async {
     try {
-      final s = pickVideoStream(await _infoFor(item.url));
+      final s = pickVideoStream(
+        await _infoFor(item.url),
+        maxHeight: maxVideoHeight(),
+      );
       return (url: s.url, headers: s.headers);
     } on FormatException {
-      final s = pickVideoStream(await bridge.siteInfo(item.url, full: true));
+      final s = pickVideoStream(
+        await _fullInfoFor(item.url),
+        maxHeight: maxVideoHeight(),
+      );
       return (url: s.url, headers: s.headers);
     }
+  }
+
+  // yt-dlp's full answers (slow on phones: many seconds), kept like [_info]
+  // and shared while one is on its way, so a tap never waits for a second.
+  final _full = <String, (Future<String>, DateTime)>{};
+
+  Future<String> _fullInfoFor(String url) {
+    final hit = _full[url];
+    if (hit != null &&
+        DateTime.now().difference(hit.$2) < const Duration(minutes: 20)) {
+      return hit.$1;
+    }
+    final f = bridge.siteInfo(url, full: true);
+    if (_full.length > 8) _full.clear();
+    _full[url] = (f, DateTime.now());
+    // A failed answer is not kept: the next tap asks again.
+    f.catchError((Object _) {
+      if (_full[url]?.$1 == f) _full.remove(url);
+      return '';
+    });
+    return f;
+  }
+
+  /// The player with the «صوت | فيديو» switch is on screen: get the video
+  /// ready now, so tapping «فيديو» opens it at once. Only when the quick
+  /// answer has no picture-and-sound stream, since that one needs yt-dlp's
+  /// full answer (the slow part, George 0.4.x).
+  Future<void> prepareVideo(Item item) async {
+    try {
+      final json = await _infoFor(item.url);
+      try {
+        pickVideoStream(json);
+        return;
+      } on FormatException {
+        await _fullInfoFor(item.url);
+      }
+    } catch (_) {}
   }
 
   // ---- suggestions and autoplay (0.4.2) ----------------------------------
@@ -367,6 +442,8 @@ class ListenService extends ChangeNotifier {
   }
 
   Future<({String url, Map<String, String> headers})> resolve(Item item) async {
+    final saved = await _savedCopy(item);
+    if (saved != null) return saved;
     final json = await _infoFor(item.url);
     final s = pickAudioStream(json);
     // A pasted link starts with no name: take it from the answer.
@@ -395,6 +472,47 @@ class ListenService extends ChangeNotifier {
     return (url: s.url, headers: s.headers);
   }
 
+  /// Already in the library: the file on the phone, same player, same
+  /// «التالي» (George: no download again, works with no internet).
+  Future<({String url, Map<String, String> headers})?> _savedCopy(
+    Item item,
+  ) async {
+    final find = findSaved;
+    if (find == null) return null;
+    final id = videoIdOf(item.url);
+    Item? local;
+    try {
+      // Never holds the song up: a slow look (a busy database or file
+      // check) just streams it as before (George: songs stuck loading).
+      local = await () async {
+        final hit = await find(item.url, id);
+        if (hit == null || !await bridge.exists(hit.mediaRef!)) return null;
+        return hit;
+      }().timeout(savedLookupLimit);
+    } catch (_) {
+      return null;
+    }
+    if (local == null) return null;
+    if (item.title == item.url || item.title.isEmpty) item.title = local.title;
+    if ((item.artist ?? '').isEmpty) item.artist = local.artist;
+    item.durationMs ??= local.durationMs;
+    remember(ListenResult.fromItem(item));
+    if (id != null) {
+      _played.add(id);
+      playingSaved.add(id);
+      notifyListeners();
+      // Suggestions still come when there is internet; quietly otherwise.
+      if (_relatedFor != id || related.value.isEmpty) {
+        unawaited(() async {
+          try {
+            await _loadRelated(id, await _infoFor(item.url), item);
+          } catch (_) {}
+        }());
+      }
+    }
+    return (url: local.mediaRef!, headers: const <String, String>{});
+  }
+
   List<ListenResult> get recent {
     final raw = settings.raw(_recentKey);
     if (raw == null) return const [];
@@ -420,3 +538,9 @@ class ListenService extends ChangeNotifier {
     notifyListeners();
   }
 }
+
+/// How much a stream's sound track is wanted, on yt-dlp's scale: 10 for the
+/// original track, 5 for the default, -1 for a dubbed one, -10 for audio
+/// description. Unknown counts as 0, so single-track videos are unaffected.
+int languagePreference(Map<String, dynamic> f) =>
+    (f['language_preference'] as num?)?.toInt() ?? 0;

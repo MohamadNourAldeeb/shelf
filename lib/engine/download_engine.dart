@@ -14,6 +14,8 @@ import '../extractor/extractor.dart';
 import '../extractor/site.dart';
 import '../platform/platform_bridge.dart';
 import 'errors.dart';
+import 'playlist.dart';
+import 'schedule.dart';
 import 'cover_art.dart';
 import 'probe.dart';
 import 'segments.dart';
@@ -104,8 +106,11 @@ class AddSite extends AddCheck {
 
 /// Offline: accepted without a probe (NFR-7).
 class AddOffline extends AddCheck {
-  AddOffline(this.url);
+  AddOffline(this.url, {this.duplicateInLibrary});
   final String url;
+
+  /// Already downloaded: it can play from the phone with no internet.
+  final Item? duplicateInLibrary;
 }
 
 /// What the add sheet needs. The app's [DownloadEngine] implements it; the
@@ -113,10 +118,116 @@ class AddOffline extends AddCheck {
 /// writes to the database and wakes the main engine.
 abstract interface class Adder {
   Future<AddCheck> check(String url);
-  Future<Item> add(AddReady ready, {int? parts, String? title});
+
+  /// [schedule]: a deferred start (engine/schedule.dart), null = now.
+  Future<Item> add(
+    AddReady ready, {
+    int? parts,
+    String? title,
+    String? schedule,
+  });
   Future<Item> addOffline(String url);
-  Future<Item> addSite(AddSite site, MediaFormat format, {String? title});
+  Future<Item> addSite(
+    AddSite site,
+    MediaFormat format, {
+    String? title,
+    String? schedule,
+  });
+
+  /// A whole playlist or channel (0.5): [picked] videos, one quality.
+  Future<DownloadGroup> addGroup(
+    DownloadGroup group,
+    List<PlaylistEntry> picked, {
+    String? schedule,
+  });
+
+  /// Reads a playlist or channel (flat, no formats). Throws
+  /// DownloadException.
+  Future<PlaylistInfo> readList(String url, {ChannelScope? scope});
   NetworkStatus get network;
+}
+
+/// A playlist or channel link: the sheet lists its videos (0.5).
+class AddList extends AddCheck {
+  AddList(this.url, this.info);
+  final String url;
+  final PlaylistInfo info;
+}
+
+/// Reads [url] as a list through the site engine (shared by both adders).
+Future<PlaylistInfo> readPlaylist(
+  PlatformBridge bridge,
+  String url, {
+  ChannelScope? scope,
+}) async {
+  final uri = Uri.parse(url);
+  final channel = isChannelUrl(uri);
+  final target = channel ? channelVideosUrl(url) : url;
+  final limit = !channel
+      ? 1000
+      : switch (scope ?? ChannelScope.latest50) {
+          ChannelScope.latest50 => 50,
+          ChannelScope.lastMonth => 100,
+          ChannelScope.all => 1000,
+        };
+  final String json;
+  try {
+    json = await bridge.sitePlaylist(
+      target,
+      limit: limit,
+      dates: channel && scope == ChannelScope.lastMonth,
+    );
+  } on SiteEngineException catch (e) {
+    throw siteError(e.message);
+  }
+  try {
+    final info = parsePlaylist(json, url: url, isChannel: channel);
+    if (info.entries.isEmpty) {
+      throw DownloadException(ErrorCode.notMedia, 'empty list');
+    }
+    if (channel && scope == ChannelScope.lastMonth) {
+      return PlaylistInfo(
+        url: info.url,
+        title: info.title,
+        channel: info.channel,
+        isChannel: true,
+        entries: lastMonth(info.entries, DateTime.now()),
+        count: info.count,
+        thumbUrl: info.thumbUrl,
+      );
+    }
+    return info;
+  } on FormatException catch (e) {
+    throw DownloadException(ErrorCode.siteFailed, 'bad playlist JSON: $e');
+  }
+}
+
+/// Inserts a group and its items (shared by both adders).
+Future<(DownloadGroup, List<Item>)> insertGroup(
+  ItemRepository repo,
+  PlatformBridge bridge,
+  DownloadGroup group,
+  List<PlaylistEntry> picked, {
+  String? schedule,
+}) async {
+  final g = await repo.insertGroup(group);
+  final canMerge = await bridge.siteCanMerge();
+  final items = buildGroupItems(
+    g,
+    picked,
+    selector: selectorFor(
+      height: g.height,
+      audioOnly: g.audioOnly,
+      canMerge: canMerge,
+    ),
+    canMerge: canMerge,
+    firstOrder: await repo.nextQueueOrder(),
+    schedule: schedule,
+  );
+  for (final item in items) {
+    await repo.insert(item);
+  }
+  return (g, items);
 }
 
 Item buildSiteItem(
@@ -125,6 +236,7 @@ Item buildSiteItem(
   required Settings settings,
   required double order,
   String? title,
+  String? schedule,
 }) {
   final name = (title == null || title.trim().isEmpty)
       ? site.extraction.title
@@ -147,6 +259,7 @@ Item buildSiteItem(
     extractor: 'ytdlp',
     formatId: format.id,
     thumbUrl: site.extraction.thumbnailUrl,
+    schedule: schedule,
   );
 }
 
@@ -157,6 +270,7 @@ Item buildQueuedItem(
   required double order,
   int? parts,
   String? title,
+  String? schedule,
 }) {
   final probe = ready.probe;
   return Item(
@@ -177,6 +291,7 @@ Item buildQueuedItem(
     partsRequested: probe.canSegment ? (parts ?? settings.defaultParts) : 1,
     createdAt: DateTime.now(),
     queueOrder: order,
+    schedule: schedule,
   );
 }
 
@@ -214,6 +329,17 @@ Future<AddCheck> checkUrl(
   SiteExtractor? site,
   HttpClientFactory clientFactory = defaultHttpClient,
 }) async {
+  // A playlist or channel (0.5): list its videos, no duplicate check.
+  if (isListUrl(url) &&
+      online &&
+      site != null &&
+      await site.bridge.siteEngineAvailable()) {
+    try {
+      return AddList(url, await readPlaylist(site.bridge, url));
+    } on DownloadException catch (e) {
+      return AddFailed(e);
+    }
+  }
   final ytId = youtubeId(url);
   final existing =
       await repo.findByNormalizedUrl(normalizeUrl(url)) ??
@@ -221,8 +347,8 @@ Future<AddCheck> checkUrl(
   if (existing != null && existing.state.inQueue) {
     return AddAlreadyQueued(existing);
   }
-  if (!online) return AddOffline(url);
   final dup = existing?.state == DownloadState.completed ? existing : null;
+  if (!online) return AddOffline(url, duplicateInLibrary: dup);
   final uri = Uri.parse(url);
   final siteReady = site != null && await site.bridge.siteEngineAvailable();
   Future<AddCheck> trySite(DownloadException? fallback) async {
@@ -281,6 +407,20 @@ class DownloadEngine extends ChangeNotifier implements Adder {
   int _tick = 0;
   StreamSubscription<NetworkStatus>? _netSub;
   StreamSubscription<void>? _queueSub;
+  StreamSubscription<bool>? _powerSub;
+  Timer? _clock;
+  bool _charging = true;
+
+  /// Playlists and channels by id (0.5).
+  final Map<int, DownloadGroup> _groups = {};
+
+  /// Finished videos per group: count and bytes.
+  final Map<int, ({int count, int bytes})> _groupDone = {};
+
+  /// Bytes downloaded today, for the daily cap (0.5).
+  String _usageDay = '';
+  int _usageBytes = 0;
+  final Map<int, int> _lastBytes = {};
 
   /// Formats the per-item notification line; set by the UI layer so the
   /// engine stays free of localisation.
@@ -293,6 +433,15 @@ class DownloadEngine extends ChangeNotifier implements Adder {
     Duration? eta,
   )?
   summarize;
+
+  /// The Android notification's totals: "Downloading 2 of 3", the percent
+  /// and "4 min left · 2.8 MB/s" ([total] counts every visible item).
+  Map<String, String> Function(
+    ({int count, double speed, double? fraction}) agg,
+    Duration? eta,
+    int total,
+  )?
+  summarizeTotals;
 
   UnmodifiableListView<Item> get queue => UnmodifiableListView(_queue);
   LiveStats? live(int id) => _live[id];
@@ -309,6 +458,22 @@ class DownloadEngine extends ChangeNotifier implements Adder {
     _queue
       ..clear()
       ..addAll(await repo.queue());
+    await _loadGroups();
+    _usageDay = settings.usageDay;
+    _usageBytes = settings.usageBytes;
+    _rollDay();
+    _charging = await bridge.isCharging();
+    _powerSub = bridge.chargingChanges.listen((on) {
+      if (on == _charging) return;
+      _charging = on;
+      _schedule();
+      notifyListeners();
+    });
+    // Scheduled starts and the night window are checked every 30 s.
+    _clock = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (_rollDay()) notifyListeners();
+      _schedule();
+    });
     // After process death or reboot, interrupted items continue (FR-16).
     for (final item in _queue) {
       if (item.state == DownloadState.running) {
@@ -333,6 +498,8 @@ class DownloadEngine extends ChangeNotifier implements Adder {
     _ticker?.cancel();
     _netSub?.cancel();
     _queueSub?.cancel();
+    _powerSub?.cancel();
+    _clock?.cancel();
     settings.removeListener(_schedule);
     for (final t in _transfers.values) {
       t.cancel();
@@ -357,13 +524,19 @@ class DownloadEngine extends ChangeNotifier implements Adder {
   late final SiteExtractor site = SiteExtractor(bridge);
 
   @override
-  Future<Item> addSite(AddSite r, MediaFormat format, {String? title}) async {
+  Future<Item> addSite(
+    AddSite r,
+    MediaFormat format, {
+    String? title,
+    String? schedule,
+  }) async {
     final item = buildSiteItem(
       r,
       format,
       settings: settings,
       order: await repo.nextQueueOrder(),
       title: title,
+      schedule: schedule,
     );
     await repo.insert(item);
     await saveSiteInfo(bridge, item, r.extraction.infoJson);
@@ -371,16 +544,54 @@ class DownloadEngine extends ChangeNotifier implements Adder {
   }
 
   @override
-  Future<Item> add(AddReady ready, {int? parts, String? title}) async =>
-      _insert(
-        buildQueuedItem(
-          ready,
-          settings: settings,
-          order: await repo.nextQueueOrder(),
-          parts: parts,
-          title: title,
-        ),
+  Future<Item> add(
+    AddReady ready, {
+    int? parts,
+    String? title,
+    String? schedule,
+  }) async => _insert(
+    buildQueuedItem(
+      ready,
+      settings: settings,
+      order: await repo.nextQueueOrder(),
+      parts: parts,
+      title: title,
+      schedule: schedule,
+    ),
+  );
+
+  @override
+  Future<PlaylistInfo> readList(String url, {ChannelScope? scope}) =>
+      readPlaylist(bridge, url, scope: scope);
+
+  @override
+  Future<DownloadGroup> addGroup(
+    DownloadGroup group,
+    List<PlaylistEntry> picked, {
+    String? schedule,
+  }) async {
+    final (g, items) = await insertGroup(
+      repo,
+      bridge,
+      group,
+      picked,
+      schedule: schedule,
+    );
+    _groups[g.id!] = g;
+    for (final item in items) {
+      item.partialPath = await bridge.partialPathFor(
+        item.fileName,
+        item.kind,
+        item.id!,
       );
+      await repo.update(item);
+      _queue.add(item);
+    }
+    if (items.isNotEmpty) _events.add(ItemAdded(items.first));
+    _schedule();
+    notifyListeners();
+    return g;
+  }
 
   /// NFR-7: offline adds skip the probe; it runs when the network returns.
   @override
@@ -395,6 +606,7 @@ class DownloadEngine extends ChangeNotifier implements Adder {
   /// Picks up items another engine (the Android overlay) wrote to the
   /// database, then schedules them.
   Future<void> reloadQueue() async {
+    await _loadGroups();
     final known = {for (final i in _queue) i.id};
     for (final item in await repo.queue()) {
       if (known.contains(item.id)) continue;
@@ -521,9 +733,17 @@ class DownloadEngine extends ChangeNotifier implements Adder {
     final transfer = _transfers.remove(item.id);
     transfer?.cancel();
     if (transfer != null) {
+      // Let the connections force what they wrote to storage first, so a
+      // pause keeps every byte (bounded: a stuck socket can't hold it up).
+      await transfer.stopped.timeout(
+        const Duration(seconds: 3),
+        onTimeout: () {},
+      );
       item.downloadedBytes = transfer.downloaded;
       if (to != DownloadState.cancelled) {
-        await repo.saveProgress(item, transfer.segments);
+        // Only bytes forced to storage: after a reboot the download goes
+        // on from data that is really there.
+        await repo.saveProgress(item, transfer.durableSegments);
       }
     }
     _live.remove(item.id);
@@ -542,10 +762,11 @@ class DownloadEngine extends ChangeNotifier implements Adder {
     }
     final path = item.partialPath;
     if (path == null) return;
-    try {
-      final f = File(path);
-      if (await f.exists()) await f.delete();
-    } catch (_) {}
+    for (final f in [File(path), File(syncMarkPath(path))]) {
+      try {
+        if (await f.exists()) await f.delete();
+      } catch (_) {}
+    }
   }
 
   // ---- scheduling --------------------------------------------------------
@@ -573,6 +794,7 @@ class DownloadEngine extends ChangeNotifier implements Adder {
   }
 
   void _schedule() {
+    _applySchedules();
     if (!networkAllowsDownloads) {
       for (final item in _queue) {
         if (item.state == DownloadState.queued) {
@@ -586,9 +808,10 @@ class DownloadEngine extends ChangeNotifier implements Adder {
         .where((i) => i.state == DownloadState.running)
         .length;
     var slots = settings.maxConcurrent - running;
+    if (capReached) return;
     for (final item in _queue) {
       if (slots <= 0) break;
-      if (item.state == DownloadState.queued) {
+      if (item.state == DownloadState.queued && !isHeld(item)) {
         slots--;
         _start(item);
       }
@@ -605,6 +828,13 @@ class DownloadEngine extends ChangeNotifier implements Adder {
       ..startBytes = item.downloadedBytes;
     await repo.update(item);
     notifyListeners();
+
+    // FR-24: three quick retries, counted again from zero whenever the
+    // download moved forward since the last failure. A long download over a
+    // shaky network (Wi-Fi hand-offs, a train) no longer fails for good
+    // after three drops spread over an hour.
+    var progressMark = item.downloadedBytes;
+    var linkRefreshed = false;
 
     while (item.state == DownloadState.running) {
       try {
@@ -644,9 +874,20 @@ class DownloadEngine extends ChangeNotifier implements Adder {
       } on TransferCancelled {
         return; // state already set by whoever cancelled
       } catch (e) {
-        _transfers.remove(item.id);
+        final failed = _transfers.remove(item.id);
+        if (failed != null) item.downloadedBytes = failed.downloaded;
         if (item.state != DownloadState.running) return;
         final error = errorForException(e);
+        if (item.downloadedBytes > progressMark) {
+          progressMark = item.downloadedBytes;
+          item.retryCount = 0;
+        }
+        if (error.code == ErrorCode.linkExpired &&
+            !item.isSite &&
+            !linkRefreshed) {
+          linkRefreshed = true;
+          if (await _refreshLink(item)) continue;
+        }
         if (error.code == ErrorCode.noNetwork || !networkAllowsDownloads) {
           final now = await bridge.currentNetwork();
           if (!now.online) {
@@ -681,6 +922,44 @@ class DownloadEngine extends ChangeNotifier implements Adder {
     }
   }
 
+  /// A signed link ran out mid-download (403/410 after data came). The link
+  /// the user added often redirects to a fresh one: probe it again. Same
+  /// file (size and validators) → keep every byte and continue from the
+  /// new address. Different file → start over with the new answer.
+  /// Returns false when the original link doesn't answer either.
+  Future<bool> _refreshLink(Item item) async {
+    final ProbeResult r;
+    try {
+      r = await probeUrl(item.url, clientFactory: clientFactory);
+    } catch (_) {
+      return false;
+    }
+    bool same(String? a, String? b) => a == null || b == null || a == b;
+    final unchanged =
+        r.totalBytes != null &&
+        r.totalBytes == item.totalBytes &&
+        same(item.etag, r.etag) &&
+        same(item.lastModified, r.lastModified);
+    item.finalUrl = r.finalUrl;
+    if (unchanged) {
+      item
+        ..etag = r.etag ?? item.etag
+        ..lastModified = r.lastModified ?? item.lastModified;
+    } else {
+      item
+        ..restarted = true
+        ..downloadedBytes = 0
+        ..totalBytes = r.totalBytes
+        ..acceptRanges = r.acceptRanges
+        ..etag = r.etag
+        ..lastModified = r.lastModified;
+      await repo.replaceSegments(item.id!, const []);
+      await _deletePartial(item);
+    }
+    await repo.update(item);
+    return true;
+  }
+
   /// Site link: yt-dlp downloads into its own folder, then the file is
   /// published like any other.
   Future<void> _runSite(Item item) async {
@@ -709,6 +988,7 @@ class DownloadEngine extends ChangeNotifier implements Adder {
       siteDirFor((await bridge.partialsDir()).path, item.id!);
 
   Future<void> _lateProbe(Item item) async {
+    if (item.groupId != null && item.isSite) return _prepareGroupItem(item);
     // Added offline: a site link gets the best quality, since nobody chose.
     final uri = Uri.parse(item.url);
     if (await bridge.siteEngineAvailable()) {
@@ -814,7 +1094,7 @@ class DownloadEngine extends ChangeNotifier implements Adder {
         mime: item.mime ?? mimeForExtension(item.extension, item.kind),
         kind: item.kind,
         root: settings.saveRoot,
-        platform: settings.perPlatform ? platformFolder(item.url) : null,
+        platform: _folderFor(item),
       );
       item.mediaRef = ref;
       // The OS may have suffixed the name (" (1)", FR-9).
@@ -840,6 +1120,14 @@ class DownloadEngine extends ChangeNotifier implements Adder {
     await repo.update(item);
     await repo.replaceSegments(item.id!, const []);
     _queue.remove(item);
+    final gid = item.groupId;
+    if (gid != null) {
+      final d = _groupDone[gid] ?? (count: 0, bytes: 0);
+      _groupDone[gid] = (
+        count: d.count + 1,
+        bytes: d.bytes + (item.totalBytes ?? 0),
+      );
+    }
     _events.add(ItemCompleted(item));
     final avg = live?.startedAt == null
         ? 0.0
@@ -906,6 +1194,12 @@ class DownloadEngine extends ChangeNotifier implements Adder {
       final live = _live[entry.key];
       if (item == null || live == null) continue;
       final t = entry.value;
+      // Daily data use (0.5): what this transfer added since the last tick.
+      final before = _lastBytes[entry.key];
+      if (before != null && t.downloaded > before) {
+        _usageBytes += t.downloaded - before;
+      }
+      _lastBytes[entry.key] = t.downloaded;
       item.downloadedBytes = t.downloaded;
       live
         ..activeParts = t.activeConnections
@@ -923,13 +1217,18 @@ class DownloadEngine extends ChangeNotifier implements Adder {
         final item = _find(entry.key);
         final live = _live[entry.key];
         if (item == null) continue;
-        repo.saveProgress(item, entry.value.segments);
+        repo.saveProgress(item, entry.value.durableSegments);
         if (live != null) {
           live.speedHistory.add(live.speed);
           if (live.speedHistory.length > 60) live.speedHistory.removeAt(0);
         }
       }
       _pushStatus();
+      _lastBytes.removeWhere((id, _) => !_transfers.containsKey(id));
+      if (_transfers.isNotEmpty) {
+        unawaited(settings.saveUsage(_usageDay, _usageBytes));
+        if (capReached) _schedule();
+      }
     }
   }
 
@@ -963,11 +1262,16 @@ class DownloadEngine extends ChangeNotifier implements Adder {
         ? Duration(seconds: (left / agg.speed).round())
         : null;
     final summary = summarize?.call(agg, eta);
+    final totals = summarizeTotals?.call(agg, eta, list.length);
     bridge.updateActiveDownloads(
       list,
-      summary == null
+      summary == null && totals == null
           ? strings
-          : NotificationStrings({...strings.values, 'summary': summary}),
+          : NotificationStrings({
+              ...strings.values,
+              'summary': ?summary,
+              ...?totals,
+            }),
     );
   }
 
@@ -994,5 +1298,310 @@ class DownloadEngine extends ChangeNotifier implements Adder {
       speed: speed,
       fraction: unknown || total == 0 ? null : done / total,
     );
+  }
+
+  // ---- scheduled downloads, daily cap, playlists (0.5) ---------------------
+
+  bool get charging => _charging;
+
+  ScheduleContext get scheduleContext => ScheduleContext.of(
+    settings,
+    now: DateTime.now(),
+    charging: _charging,
+    metered: _network.metered,
+  );
+
+  /// A scheduled item that may not run yet (its time, the charger, Wi-Fi).
+  bool isHeld(Item item) =>
+      item.schedule != null && holdReason(item, scheduleContext) != null;
+
+  HoldReason? holdOf(Item item) => holdReason(item, scheduleContext);
+
+  /// Today's downloaded bytes.
+  int get usageToday {
+    _rollDay();
+    return _usageBytes;
+  }
+
+  /// The daily cap is reached and not overridden for today.
+  bool get capReached {
+    final cap = settings.capBytes;
+    if (cap == null) return false;
+    _rollDay();
+    return _usageBytes >= cap && settings.capOverrideDay != _usageDay;
+  }
+
+  /// When downloads go on again after the cap: the next midnight.
+  DateTime get capResetAt {
+    final n = DateTime.now();
+    return DateTime(n.year, n.month, n.day + 1);
+  }
+
+  /// «تجاوز الحد»: no cap for the rest of today.
+  void overrideCap() {
+    _rollDay();
+    settings.capOverrideDay = _usageDay;
+    _schedule();
+    notifyListeners();
+  }
+
+  /// A new day: usage starts again from zero. True when the day changed.
+  bool _rollDay() {
+    final today = dayKey(DateTime.now());
+    if (_usageDay == today) return false;
+    // Saved with the next progress write; a stale day on disk rolls over
+    // again at the next start.
+    _usageDay = today;
+    _usageBytes = 0;
+    return true;
+  }
+
+  /// «ابدأ الآن»: the item becomes an ordinary download.
+  Future<void> startNow(int id) async {
+    final item = _find(id);
+    if (item == null) return;
+    item.schedule = null;
+    if (item.state == DownloadState.paused) item.state = DownloadState.queued;
+    await repo.update(item);
+    // Started by hand: it runs even if the cap is reached today.
+    if (capReached) settings.capOverrideDay = _usageDay;
+    _schedule();
+    notifyListeners();
+  }
+
+  /// Moves an item to a schedule (or back to "now" with null).
+  Future<void> setSchedule(int id, String? schedule) async {
+    final item = _find(id);
+    if (item == null) return;
+    if (item.state == DownloadState.running && schedule != null) {
+      await _stop(item, DownloadState.queued);
+    }
+    item.schedule = schedule;
+    await repo.update(item);
+    _schedule();
+    notifyListeners();
+  }
+
+  bool _applying = false;
+
+  /// Fires schedules whose time came, sends running items back to waiting
+  /// when a condition or the cap stops them, and tells the OS when to wake
+  /// Shelf next.
+  void _applySchedules() {
+    if (_applying) return;
+    _applying = true;
+    try {
+      final c = scheduleContext;
+      final cap = capReached;
+      for (final item in [..._queue]) {
+        final s = item.schedule;
+        if (s != null && !scheduleFired(s) && triggerReached(s, c)) {
+          item.schedule = 'go:${scheduleOrigin(s)}';
+          unawaited(repo.update(item));
+        }
+        if (item.state != DownloadState.running) continue;
+        final held = item.schedule != null && holdReason(item, c) != null;
+        if (held || cap) unawaited(_stop(item, DownloadState.queued));
+      }
+      _updateWake(c, cap);
+    } finally {
+      _applying = false;
+    }
+  }
+
+  ({DateTime? at, bool charging, bool unmetered, bool resume})? _lastWake;
+
+  void _updateWake(ScheduleContext c, bool cap) {
+    final waiting = _queue.where((i) => i.state.inQueue).toList();
+    final w = nextWake(
+      waiting,
+      c,
+      capResetAt: cap && waiting.isNotEmpty ? capResetAt : null,
+    );
+    // Downloads that would run now (not paused by the person, not held):
+    // after a reboot, Shelf starts again to carry on with them.
+    final resume = waiting.any(
+      (i) =>
+          (i.state == DownloadState.queued ||
+              i.state == DownloadState.running ||
+              i.state == DownloadState.waitingForNetwork) &&
+          (i.schedule == null || holdReason(i, c) == null),
+    );
+    final next = (
+      at: w.at,
+      charging: w.charging,
+      unmetered: w.unmetered,
+      resume: resume,
+    );
+    if (next == _lastWake) return;
+    _lastWake = next;
+    unawaited(
+      bridge.scheduleWake(
+        at: w.at,
+        charging: w.charging,
+        unmetered: w.unmetered,
+        resume: resume,
+      ),
+    );
+  }
+
+  /// The scheduled items still waiting (Home «مجدولة»).
+  List<Item> get scheduled => [
+    for (final i in _queue)
+      if (i.schedule != null &&
+          i.state != DownloadState.running &&
+          i.state != DownloadState.failed &&
+          !scheduleFired(i.schedule))
+        i,
+  ];
+
+  // Playlists and channels.
+
+  Future<void> _loadGroups() async {
+    for (final g in await repo.groups()) {
+      _groups[g.id!] = g;
+    }
+    _groupDone
+      ..clear()
+      ..addAll(await repo.groupDoneTotals());
+  }
+
+  DownloadGroup? group(int id) => _groups[id];
+
+  /// Groups that still have videos in the queue, oldest first.
+  List<DownloadGroup> get activeGroups {
+    final ids = {
+      for (final i in _queue)
+        if (i.groupId != null) i.groupId!,
+    };
+    return [
+      for (final g in _groups.values)
+        if (ids.contains(g.id)) g,
+    ];
+  }
+
+  List<Item> groupQueue(int id) => [
+    for (final i in _queue)
+      if (i.groupId == id) i,
+  ];
+
+  /// Overall progress of a group: finished videos count fully.
+  ({
+    int done,
+    int total,
+    int bytes,
+    int totalBytes,
+    double speed,
+    Duration? eta,
+  })
+  groupStats(int id) {
+    final g = _groups[id];
+    final d = _groupDone[id] ?? (count: 0, bytes: 0);
+    final left = groupQueue(id);
+    var bytes = d.bytes;
+    var totalBytes = d.bytes;
+    var speed = 0.0;
+    var remaining = 0;
+    for (final i in left) {
+      final est =
+          i.totalBytes ??
+          estimateBytes(
+            i.durationMs,
+            g?.height,
+            audioOnly: g?.audioOnly ?? false,
+          );
+      bytes += i.downloadedBytes;
+      totalBytes += est;
+      remaining += est - i.downloadedBytes;
+      speed += _live[i.id]?.speed ?? 0;
+    }
+    return (
+      done: d.count,
+      total: d.count + left.length,
+      bytes: bytes,
+      totalBytes: totalBytes,
+      speed: speed,
+      eta: speed > 0 && remaining > 0
+          ? Duration(seconds: (remaining / speed).round())
+          : null,
+    );
+  }
+
+  Future<void> pauseGroup(int id) async {
+    for (final i in groupQueue(id)) {
+      if (i.state.isActive) await _stop(i, DownloadState.paused);
+    }
+  }
+
+  Future<void> resumeGroup(int id) async {
+    for (final i in groupQueue(id)) {
+      if (i.state == DownloadState.paused) {
+        i.state = DownloadState.queued;
+        await repo.update(i);
+      }
+    }
+    _schedule();
+    notifyListeners();
+  }
+
+  Future<void> cancelGroup(int id) async {
+    for (final i in groupQueue(id)) {
+      await cancel(i.id!);
+    }
+  }
+
+  String? _folderFor(Item item) {
+    final g = item.groupId == null ? null : _groups[item.groupId!];
+    if (g != null) return groupFolder(g, perPlatform: settings.perPlatform);
+    return settings.perPlatform ? platformFolder(item.url) : null;
+  }
+
+  /// A playlist video is read when its turn comes: its title and sizes, and
+  /// the closest quality to the one chosen for the list.
+  Future<void> _prepareGroupItem(Item item) async {
+    final x = await site.extract(Uri.parse(item.url));
+    final g = _groups[item.groupId!];
+    final audio = item.kind == MediaKind.audio;
+    final videos = [
+      for (final f in x.formats)
+        if (f.kind == MediaKind.video) f,
+    ];
+    MediaFormat? pick;
+    if (audio) {
+      pick = x.formats.where((f) => f.kind == MediaKind.audio).firstOrNull;
+    } else {
+      final wanted = selectorHeight(item.formatId);
+      pick = wanted == null
+          ? videos.firstOrNull
+          : (videos
+                    .where((f) => f.height != null && f.height! <= wanted)
+                    .firstOrNull ??
+                videos.lastOrNull);
+      final got = pick?.height;
+      if (wanted != null && got != null && got < wanted) {
+        item.note = 'fallback:$wanted:$got';
+      }
+    }
+    if (pick != null) {
+      item
+        ..formatId = audio ? item.formatId : pick.id
+        ..extension = pick.extension
+        ..mime = mimeForExtension(pick.extension, pick.kind)
+        ..totalBytes = pick.totalBytes;
+    }
+    item
+      ..durationMs = x.durationMs ?? item.durationMs
+      ..thumbUrl = item.thumbUrl ?? x.thumbnailUrl
+      ..probed = true;
+    if (g != null && !g.numbered && item.title.isEmpty) {
+      item.title = sanitizeBaseName(x.title);
+    }
+    item.partialPath = await bridge.partialPathFor(
+      item.fileName,
+      item.kind,
+      item.id!,
+    );
+    await repo.update(item);
+    await saveSiteInfo(bridge, item, x.infoJson);
   }
 }

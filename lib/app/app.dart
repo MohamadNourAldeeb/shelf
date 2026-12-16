@@ -11,6 +11,7 @@ import '../l10n/app_localizations.dart';
 import '../ui/lock/app_lock.dart';
 import '../ui/onboarding/onboarding.dart';
 import '../ui/shell.dart';
+import '../ui/splash/splash.dart';
 import 'services.dart';
 
 /// Root widget: theme, language (Arabic default, English secondary),
@@ -93,6 +94,8 @@ class _ShelfAppState extends State<ShelfApp> with WidgetsBindingObserver {
         if (agg.speed > 0) f.speed(agg.speed),
         if (eta != null) l.remaining(f.eta(eta)),
       ].join(' · '))
+      ..summarizeTotals = ((agg, eta, total) =>
+          l.notificationTotals(agg, eta, total, f))
       ..completedDetail = ((item, avg) =>
           '${f.bytes(item.totalBytes)} · ${f.speed(avg)}')
       ..failureMessage = ((item) => l.errorMessage(item.errorCode!));
@@ -122,7 +125,10 @@ class _ShelfAppState extends State<ShelfApp> with WidgetsBindingObserver {
           return child!;
         },
         home:
-            widget.home ?? const AppLockGate(child: Onboarding(child: Shell())),
+            widget.home ??
+            const SplashGate(
+              child: AppLockGate(child: Onboarding(child: Shell())),
+            ),
       ),
     );
   }

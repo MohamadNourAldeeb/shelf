@@ -63,7 +63,22 @@ class Item {
     this.thumbUrl,
     this.artist,
     this.stream = false,
+    this.schedule,
+    this.groupId,
+    this.note,
   });
+
+  /// Scheduled download (0.5): `night`, `charge`, `at:<epoch ms>`, or `go`
+  /// once its time came (then only the schedule conditions apply). Null for
+  /// an ordinary download. See engine/schedule.dart.
+  String? schedule;
+
+  /// The playlist or channel this item was added with (0.5).
+  int? groupId;
+
+  /// A short fact shown on the row, e.g. the quality that was used when the
+  /// chosen one was missing (`fallback:720:480`).
+  String? note;
 
   /// Listen tab (0.4.1): played from YouTube without downloading. Never
   /// stored; [mediaRef] is filled with the stream address when it plays.
@@ -160,6 +175,9 @@ class Item {
     'extractor': extractor,
     'format_id': formatId,
     'thumb_url': thumbUrl,
+    'schedule': schedule,
+    'group_id': groupId,
+    'note': note,
   };
 
   static Item fromRow(Map<String, Object?> r) => Item(
@@ -198,6 +216,84 @@ class Item {
     extractor: r['extractor'] as String?,
     formatId: r['format_id'] as String?,
     thumbUrl: r['thumb_url'] as String?,
+    schedule: r['schedule'] as String?,
+    groupId: r['group_id'] as int?,
+    note: r['note'] as String?,
+  );
+}
+
+/// A playlist or channel added in one go (0.5): its videos are ordinary
+/// items that point here with [Item.groupId].
+class DownloadGroup {
+  DownloadGroup({
+    this.id,
+    required this.url,
+    required this.title,
+    required this.channel,
+    required this.isChannel,
+    required this.audioOnly,
+    this.height,
+    required this.folder,
+    required this.numbered,
+    required this.total,
+    this.thumbUrl,
+    this.thumbs = const [],
+    required this.createdAt,
+  });
+
+  int? id;
+  final String url;
+  final String title;
+  final String? channel;
+  final bool isChannel;
+  final bool audioOnly;
+
+  /// The quality chosen for every video; null = the best.
+  final int? height;
+  final bool folder;
+  final bool numbered;
+
+  /// Videos picked when it was added.
+  final int total;
+  final String? thumbUrl;
+
+  /// Up to three thumbnails for the cover collage.
+  final List<String> thumbs;
+  final DateTime createdAt;
+
+  Map<String, Object?> toRow() => {
+    'id': id,
+    'url': url,
+    'title': title,
+    'channel': channel,
+    'is_channel': isChannel ? 1 : 0,
+    'audio_only': audioOnly ? 1 : 0,
+    'height': height,
+    'folder': folder ? 1 : 0,
+    'numbered': numbered ? 1 : 0,
+    'total': total,
+    'thumb_url': thumbUrl,
+    'thumbs': thumbs.join('\n'),
+    'created_at': createdAt.millisecondsSinceEpoch,
+  };
+
+  static DownloadGroup fromRow(Map<String, Object?> r) => DownloadGroup(
+    id: r['id'] as int,
+    url: r['url'] as String,
+    title: r['title'] as String,
+    channel: r['channel'] as String?,
+    isChannel: r['is_channel'] == 1,
+    audioOnly: r['audio_only'] == 1,
+    height: r['height'] as int?,
+    folder: r['folder'] == 1,
+    numbered: r['numbered'] == 1,
+    total: r['total'] as int,
+    thumbUrl: r['thumb_url'] as String?,
+    thumbs: ((r['thumbs'] as String?) ?? '')
+        .split('\n')
+        .where((t) => t.isNotEmpty)
+        .toList(),
+    createdAt: DateTime.fromMillisecondsSinceEpoch(r['created_at'] as int),
   );
 }
 

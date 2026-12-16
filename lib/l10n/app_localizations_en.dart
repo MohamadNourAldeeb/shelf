@@ -642,6 +642,54 @@ class SEn extends S {
   String get n_allPaused => 'Downloads paused';
 
   @override
+  String n_downloadingOf(String running, String count) {
+    return 'Downloading $running of $count';
+  }
+
+  @override
+  String get n_pausedShort => 'Paused';
+
+  @override
+  String n_pausedAt(String percent) {
+    return 'Stopped at $percent. It picks up where it left off';
+  }
+
+  @override
+  String get n_waitWifiShort => 'Waiting for Wi-Fi';
+
+  @override
+  String get n_waitNetShort => 'Waiting for internet';
+
+  @override
+  String get n_waitWifiHint => 'Carries on by itself once you\'re on Wi-Fi';
+
+  @override
+  String get n_waitNetHint => 'Carries on by itself once you\'re back online';
+
+  @override
+  String get n_queuedHint => 'Starts after the current downloads';
+
+  @override
+  String get n_doneShort => 'Done';
+
+  @override
+  String get n_failedShort => 'Didn\'t finish';
+
+  @override
+  String n_doneMany(String count) {
+    return '$count downloads finished';
+  }
+
+  @override
+  String get n_inLibrary => 'In your library';
+
+  @override
+  String get n_openApp => 'Open Shelf';
+
+  @override
+  String get n_openLibrary => 'Open library';
+
+  @override
   String get today => 'Today';
 
   @override
@@ -1117,6 +1165,30 @@ class SEn extends S {
 
   @override
   String get browserCopyPage => 'Copy page link';
+
+  @override
+  String get browserForward => 'Forward';
+
+  @override
+  String get browserFullscreen => 'Full screen';
+
+  @override
+  String get browserExitFullscreen => 'Exit full screen';
+
+  @override
+  String get browserAdBlock => 'Ad blocker';
+
+  @override
+  String get browserAdBlockBody =>
+      'Stops ads and pages that open by themselves';
+
+  @override
+  String browserAdBlocked(Object n) {
+    return '$n ads blocked on this page';
+  }
+
+  @override
+  String get browserPlayInShelf => 'Play in Shelf';
 
   @override
   String get browserBack => 'Back';
@@ -1603,7 +1675,7 @@ class SEn extends S {
 
   @override
   String get listenSaved =>
-      'Added to downloads; it shows in your library when done';
+      'Download started. It will be in your library when it finishes';
 
   @override
   String get listenSaveFailed => 'Couldn\'t save it now. Try again later.';
@@ -1695,7 +1767,18 @@ class SEn extends S {
   String get listenSavingShort => 'Saving…';
 
   @override
-  String get listenSavedShort => 'Saved · in downloads';
+  String get listenSavedShort => 'Downloading…';
+
+  @override
+  String listenDownloadingShort(String percent) {
+    return 'Downloading · $percent';
+  }
+
+  @override
+  String get listenInLibraryShort => 'In your library';
+
+  @override
+  String get listenSaveFailedShort => 'Download stopped · try again';
 
   @override
   String get listenUpNext => 'Up next';
@@ -1752,4 +1835,814 @@ class SEn extends S {
   @override
   String get vpnTip =>
       'Tip: with a VPN on, YouTube may refuse downloads. If that happens, turn it off or exclude Shelf from it.';
+
+  @override
+  String get proxyTitle => 'Proxy';
+
+  @override
+  String get proxyNone => 'Automatic: no proxy is on in Windows';
+
+  @override
+  String proxyAuto(String p) {
+    return 'Automatic: $p';
+  }
+
+  @override
+  String proxyManualOn(String p) {
+    return 'Typed: $p';
+  }
+
+  @override
+  String get proxyHelp =>
+      'Shelf follows the proxy set in Windows (v2rayN, Clash, Psiphon…). If downloads still fail, type the proxy address here. Leave it empty to go back to automatic. The in-app browser picks up a change after Shelf restarts.';
+
+  @override
+  String get proxyAutoButton => 'Automatic';
+
+  @override
+  String get proxySave => 'Save';
+
+  @override
+  String get proxyBad =>
+      'That address isn\'t valid. Example: 127.0.0.1:10809 or socks5://127.0.0.1:10808';
+
+  @override
+  String get listenExplore => 'Explore';
+
+  @override
+  String get listenCustomize => 'Customize';
+
+  @override
+  String listenFromYoutube(String sub) {
+    return '$sub · from YouTube';
+  }
+
+  @override
+  String get listenAll => 'All';
+
+  @override
+  String get listenPlayAll => 'Play all';
+
+  @override
+  String listenSearchIn(String name) {
+    return 'Search in $name';
+  }
+
+  @override
+  String get catSettingsTitle => 'Quick categories';
+
+  @override
+  String get catSettingsCrumb => 'Settings › Listen';
+
+  @override
+  String get catShowTitle => 'Show categories in Listen';
+
+  @override
+  String get catShowBody =>
+      'Instant-search chips under the search box, and the Explore section';
+
+  @override
+  String get catPickTitle => 'Choose what shows and its order';
+
+  @override
+  String catCount(String shown, String total) {
+    return '$shown of $total';
+  }
+
+  @override
+  String get catAddCustom => 'Add your own category by search term';
+
+  @override
+  String get catReset => 'Restore default categories and order';
+
+  @override
+  String get catName => 'Category name';
+
+  @override
+  String get catQuery => 'Search term';
+
+  @override
+  String get catAdd => 'Add';
+
+  @override
+  String get catNameHint => 'e.g. Lectures';
+
+  @override
+  String get catQueryHint => 'e.g. short lectures';
+
+  @override
+  String get settingsListenGroup => 'Listen';
+
+  @override
+  String get scheduleButton => 'Schedule';
+
+  @override
+  String get whenTitle => 'When do you want it?';
+
+  @override
+  String get whenNow => 'Now';
+
+  @override
+  String get whenNowBody => 'Starts right away, as usual';
+
+  @override
+  String get whenTonight => 'Tonight';
+
+  @override
+  String whenStarts(String time) {
+    return 'Starts $time';
+  }
+
+  @override
+  String get whileCharging => 'while charging';
+
+  @override
+  String get whenCharger => 'When charging';
+
+  @override
+  String get whenChargerBody => 'Starts on its own when you plug in';
+
+  @override
+  String get whenAt => 'At a set time';
+
+  @override
+  String get whenAtBody => 'Pick the day and time';
+
+  @override
+  String get dayToday => 'Today';
+
+  @override
+  String get dayTomorrow => 'Tomorrow';
+
+  @override
+  String get dayAfter => 'Day after';
+
+  @override
+  String get timeLabel => 'Time';
+
+  @override
+  String get periodLabel => 'Period';
+
+  @override
+  String get periodAm => 'AM';
+
+  @override
+  String get periodPm => 'PM';
+
+  @override
+  String get amShort => 'AM';
+
+  @override
+  String get pmShort => 'PM';
+
+  @override
+  String scheduleConfirm(String when) {
+    return 'Schedule download · $when';
+  }
+
+  @override
+  String get downloadNow => 'Download now';
+
+  @override
+  String scheduledDone(String when) {
+    return 'Scheduled · $when';
+  }
+
+  @override
+  String tonightAt(String time) {
+    return 'Tonight $time';
+  }
+
+  @override
+  String todayAt(String time) {
+    return 'Today $time';
+  }
+
+  @override
+  String tomorrowAt(String time) {
+    return 'Tomorrow $time';
+  }
+
+  @override
+  String dayAfterAt(String time) {
+    return 'Day after tomorrow $time';
+  }
+
+  @override
+  String get timePassed => 'That time has passed. Pick a later one.';
+
+  @override
+  String get sectionScheduled => 'Scheduled';
+
+  @override
+  String get scheduleSettings => 'Schedule settings';
+
+  @override
+  String schedStartsTonight(String time) {
+    return 'Starts tonight $time';
+  }
+
+  @override
+  String get schedStartsCharger => 'Starts when charging';
+
+  @override
+  String schedStartsAt(String when) {
+    return 'Starts $when';
+  }
+
+  @override
+  String filesCount(int count, String n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$n files',
+      one: '1 file',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get onlyWhileCharging => 'while charging only';
+
+  @override
+  String get onlyWifi => 'Wi‑Fi only';
+
+  @override
+  String get startNow => 'Start now';
+
+  @override
+  String get holdCharger => 'Waiting for the charger';
+
+  @override
+  String get holdWifi => 'Waiting for Wi‑Fi';
+
+  @override
+  String capBannerTitle(String size) {
+    return 'Today\'s limit reached ($size)';
+  }
+
+  @override
+  String capBannerBody(String time) {
+    return 'Downloads stopped and go on tomorrow at $time';
+  }
+
+  @override
+  String get capOverride => 'Ignore limit';
+
+  @override
+  String get schedTitle => 'Download schedule';
+
+  @override
+  String get schedSubtitle =>
+      'When deferred downloads start, and how much data they use';
+
+  @override
+  String get schedWhenTitle => 'When do deferred downloads start?';
+
+  @override
+  String get schedNight => 'At night';
+
+  @override
+  String get schedNightBody => 'When the phone is usually not in use';
+
+  @override
+  String get fromLabel => 'From';
+
+  @override
+  String get toLabel => 'To';
+
+  @override
+  String get schedAtBody => 'Pick the hour it starts';
+
+  @override
+  String get schedConditions => 'Download conditions';
+
+  @override
+  String get schedChargingTitle => 'While charging only';
+
+  @override
+  String get schedChargingBody =>
+      'Stops if the charger is unplugged and goes on when it is back';
+
+  @override
+  String get schedWifiTitle => 'Wi‑Fi only';
+
+  @override
+  String get schedWifiBody => 'Doesn\'t use mobile data';
+
+  @override
+  String get capTitle => 'Data limit';
+
+  @override
+  String get capBody => 'When reached, downloads stop and go on tomorrow';
+
+  @override
+  String get capNone => 'No limit';
+
+  @override
+  String get usedToday => 'Used today';
+
+  @override
+  String usedOf(String used, String cap) {
+    return '$used of $cap';
+  }
+
+  @override
+  String get exactTitle => 'Exact start times';
+
+  @override
+  String get exactBody =>
+      'Lets a download start on the minute. Without it, it may start a few minutes late.';
+
+  @override
+  String get exactAllow => 'Allow';
+
+  @override
+  String get listPlaylist => 'Playlist';
+
+  @override
+  String get listChannel => 'Channel';
+
+  @override
+  String videosCount(String n) {
+    return '$n videos';
+  }
+
+  @override
+  String get tabVideo => 'Video';
+
+  @override
+  String get tabAudio => 'Audio only';
+
+  @override
+  String get qualityForAll => 'Quality for every video';
+
+  @override
+  String get qualityBest => 'Best';
+
+  @override
+  String get qualityNote =>
+      'If a video doesn\'t have it, the closest quality is used';
+
+  @override
+  String get listVideos => 'Videos';
+
+  @override
+  String listPicked(String n, String total) {
+    return '$n of $total';
+  }
+
+  @override
+  String get selectAll => 'Select all';
+
+  @override
+  String get selectNone => 'Clear';
+
+  @override
+  String get folderByList => 'Folder named after the list';
+
+  @override
+  String folderPath(String name) {
+    return 'Library › $name';
+  }
+
+  @override
+  String get numberFiles => 'Number the files in order';
+
+  @override
+  String listDownload(String n, String size) {
+    return 'Download $n videos · ≈ $size';
+  }
+
+  @override
+  String listDownloadAudio(String n, String size) {
+    return 'Download $n audio files · ≈ $size';
+  }
+
+  @override
+  String scopeLatest(String n) {
+    return 'Latest $n';
+  }
+
+  @override
+  String get scopeMonth => 'Last month';
+
+  @override
+  String get scopeAll => 'All';
+
+  @override
+  String get listReading => 'Reading the list…';
+
+  @override
+  String listAdded(String n) {
+    return '$n added to downloads';
+  }
+
+  @override
+  String get listNothing => 'Pick at least one video';
+
+  @override
+  String groupProgress(String done, String total, String size) {
+    return '$done of $total · $size';
+  }
+
+  @override
+  String groupSpeedEta(String speed, String eta) {
+    return '$speed · $eta left';
+  }
+
+  @override
+  String groupSeeAll(String n) {
+    return 'Show all videos ($n)';
+  }
+
+  @override
+  String fallbackNote(String wanted, String got) {
+    return '$wanted missing, got $got';
+  }
+
+  @override
+  String get waitingShort => 'Waiting';
+
+  @override
+  String latestVideos(String n) {
+    return 'Latest $n videos';
+  }
+
+  @override
+  String get groupAll => 'Whole list';
+
+  @override
+  String get groupCancelAll => 'Cancel the rest';
+
+  @override
+  String get saverTitle => 'Data saver';
+
+  @override
+  String get saverSubtitle =>
+      'Lower quality on its own on a weak connection or a mobile plan';
+
+  @override
+  String get saverSwitch => 'Data saver mode';
+
+  @override
+  String saverActiveNow(String why) {
+    return 'On now · $why';
+  }
+
+  @override
+  String get saverIdle => 'Ready · not needed now';
+
+  @override
+  String get saverOffState => 'Off';
+
+  @override
+  String get connNow => 'Connection now';
+
+  @override
+  String get savedMonth => 'Saved this month';
+
+  @override
+  String get connWeak => 'Weak';
+
+  @override
+  String get connMid => 'Fair';
+
+  @override
+  String get connGood => 'Good';
+
+  @override
+  String get connOffline => 'Offline';
+
+  @override
+  String get connCellular => 'Mobile data';
+
+  @override
+  String get connWifi => 'Wi‑Fi';
+
+  @override
+  String get saverWhen => 'When does it work?';
+
+  @override
+  String get saverAuto => 'Automatically';
+
+  @override
+  String get saverAutoBody => 'On a weak connection or on mobile data';
+
+  @override
+  String get saverMobile => 'On mobile data only';
+
+  @override
+  String get saverMobileBody => 'Not on Wi‑Fi';
+
+  @override
+  String get saverAlways => 'Always';
+
+  @override
+  String get saverAlwaysBody => 'Even on fast Wi‑Fi';
+
+  @override
+  String get saverMax => 'Highest quality while saving';
+
+  @override
+  String perHour(String size) {
+    return '≈ $size/h';
+  }
+
+  @override
+  String get saverMaxNote =>
+      'For watching and downloading. Audio downloads at 128k.';
+
+  @override
+  String get saverThumbs => 'Lighter thumbnails';
+
+  @override
+  String get saverThumbsBody => 'In search and results';
+
+  @override
+  String saverToastWeak(String q) {
+    return 'Weak connection, so we lowered the quality to $q';
+  }
+
+  @override
+  String saverToastMobile(String q) {
+    return 'On mobile data, so we lowered the quality to $q';
+  }
+
+  @override
+  String get saverToastBody => 'Data saver · we\'ll raise it when it improves';
+
+  @override
+  String saverPicked(String q) {
+    return 'Data saver chose $q';
+  }
+
+  @override
+  String get whyWeak => 'weak connection';
+
+  @override
+  String get whyCellular => 'mobile data';
+
+  @override
+  String get whyAlways => 'always';
+
+  @override
+  String get catEditTags => 'Suggestions inside the category';
+
+  @override
+  String get catTagsBody =>
+      'These chips show at the top of the category; each adds its words to the search. Drag to reorder.';
+
+  @override
+  String get catAddTag => 'Add a suggestion';
+
+  @override
+  String get catTagLabel => 'Chip name';
+
+  @override
+  String get catTagLabelHint => 'e.g. Yasser Al-Dosari';
+
+  @override
+  String get catTagWords => 'Search words (optional)';
+
+  @override
+  String get catTagWordsHelp => 'Left empty, the chip name is used';
+
+  @override
+  String get catTagsEmpty => 'No suggestions yet. Add the first chip.';
+
+  @override
+  String get catTagsReset => 'Restore default suggestions';
+
+  @override
+  String get libAudio => 'My audio';
+
+  @override
+  String get libDevice => 'Songs on this device';
+
+  @override
+  String get libVideos => 'Videos';
+
+  @override
+  String get libFiles => 'Files';
+
+  @override
+  String get libMyPlaylists => 'My playlists';
+
+  @override
+  String get libContinue => 'Pick up where you left off';
+
+  @override
+  String get libRecent => 'Recently added';
+
+  @override
+  String get libSeeAll => 'See all';
+
+  @override
+  String get libOnDevice => 'On this device';
+
+  @override
+  String libFree(String size) {
+    return '$size free';
+  }
+
+  @override
+  String libLeft(String time) {
+    return '$time left';
+  }
+
+  @override
+  String libClips(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count clips',
+      one: '1 clip',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libVideoCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count videos',
+      one: '1 video',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libSongs(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count songs',
+      one: '1 song',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libFileCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files',
+      one: '1 file',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get libFromPhone => 'on the phone';
+
+  @override
+  String get libFromPc => 'in your Music folder';
+
+  @override
+  String get libPlayAll => 'Play all';
+
+  @override
+  String get libPlay => 'Play';
+
+  @override
+  String get libAudioHeroTitle => 'Everything you saved to listen to';
+
+  @override
+  String get libAudioHeroSub => 'Works offline · picks up where you stopped';
+
+  @override
+  String get libUnfinished => 'Not finished';
+
+  @override
+  String get libArtists => 'Artists';
+
+  @override
+  String get libAllClips => 'All clips';
+
+  @override
+  String get libAllVideos => 'All videos';
+
+  @override
+  String get libWatching => 'Watching';
+
+  @override
+  String get libUnwatched => 'Not watched';
+
+  @override
+  String get libContinueWatching => 'Continue watching';
+
+  @override
+  String get libDeviceHeroTitle => 'The music already on your device';
+
+  @override
+  String get libDeviceHeroSub => 'Played where it is · nothing is copied';
+
+  @override
+  String get libSongsTab => 'Songs';
+
+  @override
+  String get libArtistsTab => 'Artists';
+
+  @override
+  String get libAlbums => 'Albums';
+
+  @override
+  String get libFolders => 'Folders';
+
+  @override
+  String get libDevicePermTitle => 'Let Shelf read your songs';
+
+  @override
+  String get libDevicePermBody =>
+      'To play the songs already on your phone inside Shelf. Nothing is copied or uploaded.';
+
+  @override
+  String get libDeviceAllow => 'Allow';
+
+  @override
+  String get libDeviceDenied =>
+      'Permission denied. You can allow it in the phone\'s Settings › Apps › Shelf › Permissions.';
+
+  @override
+  String get libDeviceNone => 'No songs found on this device';
+
+  @override
+  String get libNewPlaylist => 'New playlist';
+
+  @override
+  String get libPlaylistName => 'Playlist name';
+
+  @override
+  String get libCreate => 'Create';
+
+  @override
+  String get libAddToPlaylist => 'Add to playlist';
+
+  @override
+  String get libDone => 'Done';
+
+  @override
+  String get libMine => 'Made by you';
+
+  @override
+  String libFromShelfN(String n) {
+    return '$n from Shelf';
+  }
+
+  @override
+  String libFromDeviceN(String n) {
+    return '$n from the device';
+  }
+
+  @override
+  String get libFromShelfTag => 'in Shelf';
+
+  @override
+  String get libFromDeviceTag => 'on the device';
+
+  @override
+  String get libAddSongs => 'Add songs from your library or device';
+
+  @override
+  String get libDragToReorder => 'Drag to reorder';
+
+  @override
+  String get libRenamePlaylist => 'Rename playlist';
+
+  @override
+  String get libDeletePlaylist => 'Delete playlist';
+
+  @override
+  String libDeletePlaylistQ(String name) {
+    return 'Delete “$name”? The songs themselves stay in your library and on your device.';
+  }
+
+  @override
+  String get libRemoveFromPlaylist => 'Remove from playlist';
+
+  @override
+  String get libPlaylistEmpty =>
+      'This playlist is empty. Add songs from your library or device.';
+
+  @override
+  String get libPickSongs => 'Pick songs';
+
+  @override
+  String libAddN(String n) {
+    return 'Add ($n)';
+  }
+
+  @override
+  String libPlaylistsSaved(String n) {
+    return 'Saved to $n playlists';
+  }
+
+  @override
+  String get libEverything => 'All files';
+
+  @override
+  String get libNoContinue => 'Nothing in progress';
 }

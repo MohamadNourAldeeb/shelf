@@ -86,10 +86,11 @@ extension ShelfStrings on S {
     required bool wifiOnly,
   }) {
     final fraction = item.fraction;
+    final meta = downloadMeta(item, live, f, wifiOnly: wifiOnly);
     final text = [
       if (fraction != null && item.state == DownloadState.running)
         f.percent(fraction),
-      downloadMeta(item, live, f, wifiOnly: wifiOnly),
+      meta,
     ].join(' · ');
     return ActiveDownload(
       id: item.id!,
@@ -101,7 +102,90 @@ extension ShelfStrings on S {
       speed: live.speed,
       parts: live.activeParts,
       statusText: text,
+      kind: item.kind.name,
+      percentText: fraction == null ? null : f.percent(fraction),
+      metaText: meta,
+      title: isolate(cleanTitle(item.title)),
+      label: _notifLabel(item, fraction, f, wifiOnly),
+      shortText: _notifLine(item, live, fraction, f, wifiOnly),
+      speedText:
+          item.state == DownloadState.running && live.speed > 0
+              ? f.speed(live.speed)
+              : null,
     );
+  }
+
+  /// The notification header's short word: the percent while it runs,
+  /// otherwise what it is waiting on.
+  String? _notifLabel(
+    Item item,
+    double? fraction,
+    ShelfFormat f,
+    bool wifiOnly,
+  ) => switch (item.state) {
+    DownloadState.running => fraction == null ? null : f.percent(fraction),
+    DownloadState.paused => n_pausedShort,
+    DownloadState.waitingForNetwork =>
+      wifiOnly ? n_waitWifiShort : n_waitNetShort,
+    DownloadState.queued => queued,
+    _ => null,
+  };
+
+  /// One line under the name: "20 of 45 MB · 3 min left", or what happens
+  /// next when it is not running.
+  String _notifLine(
+    Item item,
+    LiveStats live,
+    double? fraction,
+    ShelfFormat f,
+    bool wifiOnly,
+  ) {
+    switch (item.state) {
+      case DownloadState.paused:
+        return fraction == null ? paused : n_pausedAt(f.percent(fraction));
+      case DownloadState.waitingForNetwork:
+        return wifiOnly ? n_waitWifiHint : n_waitNetHint;
+      case DownloadState.queued:
+        return n_queuedHint;
+      default:
+    }
+    if (live.retryAt != null) {
+      final left = live.retryAt!.difference(DateTime.now());
+      return retrying(
+        f.integer(item.retryCount),
+        f.eta(left.isNegative ? Duration.zero : left),
+      );
+    }
+    return [
+      item.totalBytes == null
+          ? f.bytes(item.downloadedBytes)
+          : progressOf(
+              f.bytes(item.downloadedBytes).split(' ').first,
+              f.bytes(item.totalBytes),
+            ),
+      if (live.eta != null) remaining(f.eta(live.eta!)),
+    ].join(' · ');
+  }
+
+  /// The notification's per-download strings that depend on counts.
+  Map<String, String> notificationTotals(
+    ({int count, double speed, double? fraction}) agg,
+    Duration? eta,
+    int total,
+    ShelfFormat f,
+  ) => {
+    'aggTitle': n_downloadingOf(f.integer(agg.count), f.integer(total)),
+    'aggPercent': agg.fraction == null ? '' : f.percent(agg.fraction!),
+    'aggLine': [
+      if (eta != null) remaining(f.eta(eta)),
+      if (agg.speed > 0) f.speed(agg.speed),
+    ].join(' · '),
+  };
+
+  /// Underscores and repeated spaces out of a file's title.
+  static String cleanTitle(String title) {
+    final t = title.replaceAll('_', ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+    return t.isEmpty ? title : t;
   }
 
   NotificationStrings notificationStrings() => NotificationStrings({
@@ -120,5 +204,14 @@ extension ShelfStrings on S {
     'open': open,
     'showInFolder': showInFolder,
     'downloadingMany': n_downloading('%d'),
+    'resume': resume,
+    'play': play,
+    'pausedShort': n_pausedShort,
+    'doneShort': n_doneShort,
+    'failedShort': n_failedShort,
+    'doneMany': n_doneMany('%d'),
+    'inLibrary': n_inLibrary,
+    'openApp': n_openApp,
+    'openLibrary': n_openLibrary,
   });
 }

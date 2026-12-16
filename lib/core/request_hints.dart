@@ -40,6 +40,27 @@ class RequestHints {
 
   static String? refererFor(String url) => _referers[url];
 
+  // The browser's cookies and user agent for a caught link (memory only:
+  // the browser is private, its cookies go when the app restarts).
+  static final Map<String, String> _cookies = {};
+  static final Map<String, String> _agents = {};
+
+  static void rememberBrowser(String url, {String? cookies, String? agent}) {
+    if (cookies != null && cookies.isNotEmpty) _cookies[url] = cookies;
+    if (agent != null && agent.isNotEmpty) _agents[url] = agent;
+    while (_cookies.length > _max) {
+      _cookies.remove(_cookies.keys.first);
+    }
+    while (_agents.length > _max) {
+      _agents.remove(_agents.keys.first);
+    }
+  }
+
+  static String? cookiesFor(String url) => _cookies[url];
+
+  /// The browser's own agent when it caught the link, else a phone's.
+  static String agentFor(String url) => _agents[url] ?? userAgent;
+
   static final Set<String> _anyFile = {};
 
   /// The user asked for this exact link as a file (long press in the

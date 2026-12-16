@@ -7,17 +7,32 @@ const minPartBytes = 1000 * 1000;
 const maxTotalConnections = 16;
 
 /// Splits [total] bytes into [parts] contiguous segments (FR-46).
+///
+/// When [done] bytes at the start of the file are already on disk (a
+/// download that ran over one connection before), they become one finished
+/// segment and only the rest is split, so nothing is fetched twice.
 List<Segment> planSegments({
   required int itemId,
   required int total,
   required int parts,
+  int done = 0,
 }) {
-  final count = parts.clamp(1, 64);
-  final size = total ~/ count;
   final result = <Segment>[];
+  var from = 0;
+  if (done > 0 && done < total) {
+    result.add(Segment(itemId: itemId, start: 0, end: done - 1, downloaded: done));
+    from = done;
+  }
+  final left = total - from;
+  final count = parts.clamp(1, 64);
+  final size = left ~/ count;
+  if (size < 1) {
+    result.add(Segment(itemId: itemId, start: from, end: total - 1));
+    return result;
+  }
   for (var i = 0; i < count; i++) {
-    final start = i * size;
-    final end = i == count - 1 ? total - 1 : (i + 1) * size - 1;
+    final start = from + i * size;
+    final end = i == count - 1 ? total - 1 : from + (i + 1) * size - 1;
     result.add(Segment(itemId: itemId, start: start, end: end));
   }
   return result;

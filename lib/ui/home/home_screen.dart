@@ -1,3 +1,6 @@
+import 'group_card.dart';
+import 'scheduled_section.dart';
+
 import 'dart:async';
 
 import 'package:flutter/services.dart';
@@ -8,6 +11,7 @@ import '../../core/theme/tokens.dart';
 import '../../core/urls.dart';
 import '../../l10n/app_localizations.dart';
 import '../add/add_sheet.dart';
+import '../add/list_finder.dart';
 import '../library/item_actions.dart';
 import '../../data/models.dart';
 import '../widgets/common.dart';
@@ -19,6 +23,7 @@ import '../detail/download_detail.dart';
 import 'download_row.dart';
 import '../widgets/tours.dart';
 import '../widgets/tour.dart';
+import '../watch/watch_screen.dart';
 
 /// S1 Home: hero with the link field, clipboard pill, downloads, recent.
 class HomeScreen extends StatefulWidget {
@@ -127,7 +132,13 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return ListenableBuilder(
       listenable: Listenable.merge([s.engine, s.library]),
       builder: (context, _) {
-        final queue = s.engine.queue;
+        // Scheduled items and playlists have their own cards (0.5).
+        final scheduled = s.engine.scheduled.toSet();
+        final groups = s.engine.activeGroups;
+        final queue = [
+          for (final i in s.engine.queue)
+            if (i.groupId == null && !scheduled.contains(i)) i,
+        ];
         final recent = s.library.recent;
         final expanded = context.isExpanded;
         // The big card shows the first download that is moving or waiting;
@@ -141,18 +152,13 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ];
         final anyRunning = queue.any((i) => i.state.isActive);
         var n = 0;
-        return CustomScrollView(
+        // The header stays put and only what is under it scrolls, like the
+        // library (George, 0.5.7).
+        final scroll = CustomScrollView(
           physics: const BouncingScrollPhysics(
             parent: AlwaysScrollableScrollPhysics(),
           ),
           slivers: [
-            SliverToBoxAdapter(
-              child: _Header(
-                onSettings: widget.onOpenSettings,
-                // Settings sits in the bottom bar now (design "Listen tab").
-                showSettings: false,
-              ),
-            ),
             SliverPadding(
               padding: EdgeInsets.symmetric(horizontal: expanded ? 32 : 16),
               sliver: SliverToBoxAdapter(
@@ -178,11 +184,19 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                               ? const SizedBox(width: double.infinity)
                               : _clipPill(context, l),
                         ),
-                        if (queue.isNotEmpty) ...[
+                        ScheduledSection(
+                          title: (t, count, action) => _sectionTitle(
+                            context,
+                            t,
+                            count: count,
+                            action: action,
+                          ),
+                        ),
+                        if (queue.isNotEmpty || groups.isNotEmpty) ...[
                           _sectionTitle(
                             context,
                             l.sectionDownloading,
-                            count: queue.length,
+                            count: queue.length + groups.length,
                             action: TextButton(
                               style: TextButton.styleFrom(
                                 foregroundColor: context.colors.textMuted,
@@ -196,6 +210,10 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                               ),
                             ),
                           ),
+                          for (final g in groups) ...[
+                            GroupCard(key: ValueKey('g${g.id}'), group: g),
+                            const SizedBox(height: 8),
+                          ],
                           if (lead != null)
                             StaggerIn(
                               key: ValueKey('lead${lead.id}'),
@@ -250,15 +268,35 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                             ),
                           ),
                         ],
+                        // «شاهد من يوتيوب» (George): under the shelf,
+                        // search and watch, nothing saved.
+                        StaggerIn(
+                          group: 'home',
+                          index: n + recent.length,
+                          child: const WatchHomeCard(),
+                        ),
                         if (queue.isEmpty && recent.isEmpty)
                           _emptyGuide(context, l),
-                        const SizedBox(height: 24),
+                        // Clear of the bottom bar the page runs behind.
+                        SizedBox(
+                          height: 24 + MediaQuery.paddingOf(context).bottom,
+                        ),
                       ],
                     ),
                   ),
                 ),
               ),
             ),
+          ],
+        );
+        return Column(
+          children: [
+            _Header(
+              onSettings: widget.onOpenSettings,
+              // Settings sits in the bottom bar now (design "Listen tab").
+              showSettings: false,
+            ),
+            Expanded(child: scroll),
           ],
         );
       },
@@ -506,7 +544,59 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       style: context.text.bodySmall!.copyWith(color: c.error),
                     ),
                   ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 10),
+                // «تنزيل قائمة أو قناة» (George, 0.5.7: the whole-list
+                // download has to be visible here, not only by a link).
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Pressable(
+                    key: const ValueKey('home.lists'),
+                    onTap: () => openListFinder(context),
+                    semanticLabel: _lt(
+                      context,
+                      'تنزيل قائمة أو قناة كاملة',
+                      'Download a whole playlist or channel',
+                    ),
+                    child: Container(
+                      height: 36,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      decoration: BoxDecoration(
+                        color: c.primary.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: c.primary.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.playlist_add_check_rounded,
+                            size: 18,
+                            color: c.primaryStrong,
+                          ),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              _lt(
+                                context,
+                                'تنزيل قائمة أو قناة كاملة',
+                                'Download a whole playlist or channel',
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: context.text.labelMedium!.copyWith(
+                                color: c.primaryStrong,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
                 Row(
                   children: [
                     Expanded(
@@ -1205,3 +1295,6 @@ class _RecentTile extends StatelessWidget {
     );
   }
 }
+
+String _lt(BuildContext context, String ar, String en) =>
+    Localizations.localeOf(context).languageCode == 'ar' ? ar : en;

@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'core/request_hints.dart';
+import 'desktop_widgets/widget_app.dart';
 
 import 'package:just_audio_media_kit/just_audio_media_kit.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,6 +16,7 @@ import 'app/app.dart';
 import 'app/library_controller.dart';
 import 'app/services.dart';
 import 'core/error_log.dart';
+import 'core/net_proxy.dart';
 import 'data/database.dart';
 import 'data/item_repository.dart';
 import 'data/settings.dart';
@@ -36,6 +38,10 @@ import 'player/player_controller.dart';
 const appBuild = '0.4.5+18';
 
 Future<void> main(List<String> args) async {
+  // Windows: `--widget hadith|player` is one desktop widget, started by the
+  // open Shelf (desktop_widgets/widget_hub.dart), not a second app.
+  if (await runDesktopWidget(args)) return;
+
   WidgetsFlutterBinding.ensureInitialized();
   await ErrorLog.install(appBuild);
 
@@ -74,6 +80,11 @@ Future<void> main(List<String> args) async {
   final db = await openShelfDatabase();
   final settings = await Settings.load(db);
   RequestHints.load(settings);
+  // Windows: Dart's HttpClient ignores the system proxy; route everything
+  // (downloads, yt-dlp, the player) through it ourselves.
+  if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+    await NetProxy.init(manual: settings.proxy);
+  }
   Covers.root = (await getApplicationSupportDirectory()).path;
   final repo = ItemRepository(db);
   final bridge = PlatformBridge.create();

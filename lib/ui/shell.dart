@@ -3,6 +3,7 @@
 // ignore_for_file: deprecated_member_use
 
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:io';
 
 import 'package:animations/animations.dart';
@@ -18,6 +19,7 @@ import '../core/urls.dart';
 import '../data/models.dart';
 import '../l10n/app_localizations.dart';
 import '../platform/desktop_shell.dart';
+import '../desktop_widgets/widget_hub.dart';
 import 'add/add_sheet.dart';
 import 'browser/browser_screen.dart';
 import 'home/home_screen.dart';
@@ -49,6 +51,7 @@ class _ShellState extends State<Shell> with WindowListener {
 
   bool _wired = false;
   DesktopShell? _desktop;
+  DesktopWidgets? _widgets;
   StreamSubscription<bool>? _playingSub;
   String? _trayLang;
 
@@ -65,6 +68,7 @@ class _ShellState extends State<Shell> with WindowListener {
     final s = context.services;
     _shareSub = s.bridge.sharedText.listen(_onShared);
     BrowserSession.instance.openRequest.addListener(_onBrowseRequest);
+    BrowserSession.instance.pageFull.addListener(_onPageFull);
     _actionSub = s.bridge.notificationActions.listen(_onAction);
     // Ask for the notification permission up front (Android 13+), so the
     // "downloading" notification is there from the first download.
@@ -76,6 +80,15 @@ class _ShellState extends State<Shell> with WindowListener {
     if (Platform.isWindows) {
       windowManager.addListener(this);
       windowManager.setPreventClose(true);
+      // C47: «حديث اليوم» and «يُشغَّل الآن» on the Windows desktop.
+      final w = _widgets = DesktopWidgets(
+        settings: s.settings,
+        player: s.player,
+        onOpenPlayer: () async {
+          await DesktopShell.showWindow();
+          if (mounted && context.isCompact) openPlayer(context);
+        },
+      );
       final d = _desktop = DesktopShell(
         onAddLink: _quickAdd,
         onPauseAll: s.engine.pauseAll,
@@ -84,9 +97,12 @@ class _ShellState extends State<Shell> with WindowListener {
         onPlayPause: s.player.toggle,
         onNext: s.player.next,
         onPrevious: s.player.previous,
+        widgets: w,
       );
       _trayLang = l.localeName;
       unawaited(d.init(_trayLabels(l)));
+      unawaited(w.start());
+      w.changed.addListener(() => unawaited(d.refreshMenu()));
       _playingSub = s.player.player.playingStream.listen(d.setPlaying);
     }
   }
@@ -98,6 +114,15 @@ class _ShellState extends State<Shell> with WindowListener {
     resumeAll: l.resumeAll,
     quit: l.trayQuit,
     tooltip: 'رفّ · Shelf',
+    deskHadith: l.localeName == 'ar'
+        ? 'ودجت «حديث اليوم»'
+        : 'Hadith of the day widget',
+    deskPlayer: l.localeName == 'ar'
+        ? 'ودجت «يُشغَّل الآن»'
+        : 'Now playing widget',
+    deskPinned: l.localeName == 'ar'
+        ? 'تثبيت فوق النوافذ'
+        : 'Keep widgets on top',
   );
 
   /// Tray item or Ctrl+Alt+D from anywhere: bring the window up with an
@@ -114,6 +139,7 @@ class _ShellState extends State<Shell> with WindowListener {
 
   Future<void> _quit() async {
     await context.services.engine.pauseAll();
+    await _widgets?.dispose();
     await _desktop?.dispose();
     await windowManager.destroy();
   }
@@ -122,6 +148,7 @@ class _ShellState extends State<Shell> with WindowListener {
   void dispose() {
     _shareSub?.cancel();
     BrowserSession.instance.openRequest.removeListener(_onBrowseRequest);
+    BrowserSession.instance.pageFull.removeListener(_onPageFull);
     _actionSub?.cancel();
     _playingSub?.cancel();
     if (Platform.isWindows) windowManager.removeListener(this);
@@ -210,6 +237,14 @@ class _ShellState extends State<Shell> with WindowListener {
         engine.pauseAll();
       case 'resumeAll':
         engine.resumeAll();
+      // Home-screen widgets (ShelfWidgets.kt).
+      case 'resume':
+        engine.resume(a.id!);
+      case 'playPause':
+        final p = context.services.player;
+        p.player.playing ? p.pause() : p.player.play();
+      case 'next':
+        context.services.player.next();
       case 'open':
         setState(() => index = 0);
     }
@@ -302,6 +337,10 @@ class _ShellState extends State<Shell> with WindowListener {
     _go(3);
   }
 
+  void _onPageFull() {
+    if (mounted) setState(() {});
+  }
+
   void _onBrowseRequest() {
     // Asked from the add sheet ("open in Shelf browser") while on another tab.
     if (BrowserSession.instance.openRequest.value != null &&
@@ -376,10 +415,58 @@ class _ShellState extends State<Shell> with WindowListener {
       child: KeyedSubtree(key: ValueKey(current), child: pages[current]),
     );
 
+    // The browser's own full screen (George): only the page, no bars, mini
+    // player or sidebar. The tree keeps its shape so the page stays alive.
+    final pageFull = current == 3 && BrowserSession.instance.pageFull.value;
+
+    // Phones: every page runs down behind the bottom bar, through the band
+    // where the centre button rises, like the browser (George, 0.5.7). The
+    // page's MediaQuery bottom padding is then the bar's height, and each
+    // page pads the end of its scroll by it. With the mini player showing the
+    // page stops above the player, so that padding is taken away.
+    final pageBody = body;
+    // The browser keeps its own reckoning of the bar (browser_screen.dart).
+    if (compact && !pageFull && current != 3) {
+      body = Builder(
+        builder: (context) => ListenableBuilder(
+          listenable: context.services.player,
+          builder: (context, _) => context.services.player.current == null
+              ? pageBody
+              : MediaQuery.removePadding(
+                  context: context,
+                  removeBottom: true,
+                  child: pageBody,
+                ),
+        ),
+      );
+    }
+
     body = Column(
       children: [
         Expanded(child: body),
-        const MiniPlayer(),
+        if (pageFull)
+          const SizedBox.shrink()
+        else if (compact)
+          // Every page runs behind the bottom bar's raised band (see
+          // extendBody below); the mini player must still sit above it.
+          Builder(
+            builder: (context) => ListenableBuilder(
+              listenable: context.services.player,
+              builder: (context, _) => Padding(
+                padding: EdgeInsets.only(
+                  bottom: context.services.player.current == null
+                      ? 0
+                      : math.max(
+                          0,
+                          MediaQuery.paddingOf(context).bottom - kNavBarLift,
+                        ),
+                ),
+                child: const MiniPlayer(),
+              ),
+            ),
+          )
+        else
+          const MiniPlayer(),
         if (!compact) const SizedBox(height: 8),
       ],
     );
@@ -387,13 +474,18 @@ class _ShellState extends State<Shell> with WindowListener {
     Widget scaffold;
     if (compact) {
       scaffold = Scaffold(
+        // Every page reaches down to the bar, through the band where the
+        // centre button rises, instead of leaving it empty (George).
+        extendBody: true,
         body: body,
-        bottomNavigationBar: _BottomBar(
-          index: current,
-          onTap: _tapDest,
-          onAdd: _addFromAnywhere,
-          browser: _hasBrowser,
-        ),
+        bottomNavigationBar: pageFull
+            ? null
+            : _BottomBar(
+                index: current,
+                onTap: _tapDest,
+                onAdd: _addFromAnywhere,
+                browser: _hasBrowser,
+              ),
       );
     } else {
       // (icon, label, page, shortcut). Settings stays last: the sidebar pins
@@ -437,9 +529,11 @@ class _ShellState extends State<Shell> with WindowListener {
       scaffold = Scaffold(
         body: Row(
           children: [
-            nav,
-            if (!expanded)
-              VerticalDivider(width: 1, color: context.colors.divider),
+            if (pageFull) const SizedBox.shrink() else nav,
+            if (!expanded && !pageFull)
+              VerticalDivider(width: 1, color: context.colors.divider)
+            else
+              const SizedBox.shrink(),
             Expanded(child: body),
           ],
         ),
@@ -449,56 +543,84 @@ class _ShellState extends State<Shell> with WindowListener {
     if (Platform.isWindows) {
       scaffold = Column(
         children: [
-          SizedBox(
-            height: 40,
-            child: WindowCaption(
-              brightness: context.colors.isDark
-                  ? Brightness.dark
-                  : Brightness.light,
-              backgroundColor: context.colors.hero,
-              title: Text('رفّ', style: context.text.labelLarge),
+          if (pageFull)
+            const SizedBox.shrink()
+          else
+            SizedBox(
+              height: 40,
+              child: WindowCaption(
+                brightness: context.colors.isDark
+                    ? Brightness.dark
+                    : Brightness.light,
+                backgroundColor: context.colors.hero,
+                title: Text('رفّ', style: context.text.labelLarge),
+              ),
             ),
-          ),
           Expanded(child: scaffold),
         ],
       );
     }
 
-    return ShelfBackground(
-      breathe: current == 0,
-      child: CallbackShortcuts(
-        bindings: {
-          const SingleActivator(LogicalKeyboardKey.keyV, control: true):
-              _pasteShortcut,
-          const SingleActivator(LogicalKeyboardKey.keyF, control: true): () {
-            _go(1);
-            WidgetsBinding.instance.addPostFrameCallback(
-              (_) => _library.currentState?.startSearch(),
-            );
-          },
-          const SingleActivator(LogicalKeyboardKey.digit1, control: true): () =>
-              _go(0),
-          const SingleActivator(LogicalKeyboardKey.digit2, control: true): () =>
-              _go(1),
-          const SingleActivator(LogicalKeyboardKey.digit3, control: true): () =>
-              _go(4),
-          const SingleActivator(LogicalKeyboardKey.keyB, control: true): () =>
-              _sidebarToggle.value++,
-          const SingleActivator(LogicalKeyboardKey.keyN, control: true):
-              _addFromAnywhere,
-          if (_hasBrowser)
-            const SingleActivator(LogicalKeyboardKey.keyT, control: true): () {
-              // In the browser: a new tab, like other browsers.
-              if (index == 3) {
-                BrowserSession.instance.newTab();
-              } else {
-                _go(3);
-              }
+    // Back from any page goes to Home first, and only leaves the app from
+    // Home (George). The browser and an open «استمع» category handle their
+    // own back (the browser comes Home when it runs out of pages).
+    return PopScope(
+      canPop: current == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop || current == 3) return;
+        if (current == 4 && listenCategoryOpen.value) return;
+        // Library v2: a section page goes back to the Library home first.
+        if (current == 1 && libraryPageOpen.value) return;
+        _go(0);
+      },
+      child: ShelfBackground(
+        breathe: current == 0,
+        child: CallbackShortcuts(
+          bindings: {
+            const SingleActivator(LogicalKeyboardKey.keyV, control: true):
+                _pasteShortcut,
+            const SingleActivator(LogicalKeyboardKey.keyF, control: true): () {
+              _go(1);
+              WidgetsBinding.instance.addPostFrameCallback(
+                (_) => _library.currentState?.startSearch(),
+              );
             },
-          const SingleActivator(LogicalKeyboardKey.comma, control: true):
-              _openSettings,
-        },
-        child: Focus(autofocus: true, child: scaffold),
+            const SingleActivator(
+              LogicalKeyboardKey.digit1,
+              control: true,
+            ): () =>
+                _go(0),
+            const SingleActivator(
+              LogicalKeyboardKey.digit2,
+              control: true,
+            ): () =>
+                _go(1),
+            const SingleActivator(
+              LogicalKeyboardKey.digit3,
+              control: true,
+            ): () =>
+                _go(4),
+            const SingleActivator(LogicalKeyboardKey.keyB, control: true): () =>
+                _sidebarToggle.value++,
+            const SingleActivator(LogicalKeyboardKey.keyN, control: true):
+                _addFromAnywhere,
+            if (_hasBrowser)
+              const SingleActivator(
+                LogicalKeyboardKey.keyT,
+                control: true,
+              ): () {
+                // In the browser: a new tab, like other browsers.
+                if (index == 3) {
+                  BrowserSession.instance.newTab();
+                } else {
+                  _go(3);
+                }
+              },
+            const SingleActivator(LogicalKeyboardKey.comma, control: true):
+                _openSettings,
+          },
+          child: Focus(autofocus: true, child: scaffold),
+        ),
       ),
     );
   }
@@ -531,7 +653,7 @@ class _BottomBar extends StatelessWidget {
     final l = S.of(context);
     final s = context.services;
     final bottom = MediaQuery.paddingOf(context).bottom;
-    const lift = 34.0; // the centre button rises above the bar
+    const lift = kNavBarLift; // the centre button rises above the bar
     const fab = 66.0;
     final barColor = c.isDark ? c.hero : c.surface;
 
@@ -628,7 +750,7 @@ class _BottomBar extends StatelessWidget {
           (i) => i.state == DownloadState.failed,
         );
         final busy = s.engine.aggregate.count > 0;
-        final caughtCount = BrowserSession.instance.caught.length;
+        final caughtCount = BrowserSession.instance.ordered.length;
         final onCentre = browser && index == 3;
         final centre = Expanded(
           flex: 5,

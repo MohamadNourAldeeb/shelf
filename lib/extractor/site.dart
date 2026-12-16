@@ -230,11 +230,15 @@ Extraction parseSiteInfo(
     if (audioOnly.isEmpty) return null;
     final m4a = audioOnly.where((f) => f['ext'] == 'm4a').toList();
     final pool = m4a.isNotEmpty ? m4a : audioOnly;
-    pool.sort(
-      (a, b) => ((b['abr'] ?? b['tbr'] ?? 0) as num).compareTo(
+    // The original sound track first (YouTube may add dubbed ones).
+    int lang(Map f) => (f['language_preference'] as num?)?.toInt() ?? 0;
+    pool.sort((a, b) {
+      final l = lang(b).compareTo(lang(a));
+      if (l != 0) return l;
+      return ((b['abr'] ?? b['tbr'] ?? 0) as num).compareTo(
         (a['abr'] ?? a['tbr'] ?? 0) as num,
-      ),
-    );
+      );
+    });
     return pool.first;
   }
 

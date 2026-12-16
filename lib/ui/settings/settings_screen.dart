@@ -1,12 +1,14 @@
+import 'data_saver_settings.dart';
+import 'schedule_settings.dart';
+
 import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
 
-import '../../core/error_log.dart';
+import '../../core/net_proxy.dart';
 import '../../platform/site_engine_desktop.dart';
 
 import 'package:url_launcher/url_launcher.dart';
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/services.dart';
@@ -15,9 +17,12 @@ import '../../core/theme/tokens.dart';
 import '../../data/models.dart';
 import '../../data/settings.dart';
 import '../../l10n/app_localizations.dart';
-import '../../platform/platform_bridge.dart';
+import '../../platform/android_bridge.dart';
+import '../../desktop_widgets/widget_hub.dart';
 import '../lock/app_lock.dart';
 import '../widgets/common.dart';
+import '../listen/listen_screen.dart' show openCategorySettings;
+import '../../listen/categories.dart';
 import 'save_folder_sheet.dart';
 import '../home/home_screen.dart' show showSnack;
 
@@ -44,7 +49,6 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   bool? lockAvailable;
-  String? engineVersion;
 
   /// Windows: YouTube cookies kept for yt-dlp (the bot check).
   bool ytCookies = false;
@@ -73,14 +77,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     AppLockGate.available().then(
       (v) => mounted ? setState(() => lockAvailable = v) : null,
     );
-    _loadEngineVersion();
     if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
       DesktopSiteEngine.hasCookies().then(
         (v) => mounted ? setState(() => ytCookies = v) : null,
       );
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _loadReport();
       _loadCatcher();
       _loadStorage();
     });
@@ -105,35 +107,70 @@ class _SettingsScreenState extends State<SettingsScreen> {
     super.dispose();
   }
 
-  String? report;
+  /// Windows: the proxy Shelf uses (George, 0.4.6).
+  String _proxySummary(S l) {
+    final now = NetProxy.current;
+    if (NetProxy.isManual) return l.proxyManualOn(now!.label);
+    final auto = NetProxy.autoProxy;
+    return auto == null ? l.proxyNone : l.proxyAuto(auto.label);
+  }
 
-  /// Last native crash (Android) and last Dart error, kept on the device.
-  Future<void> _loadReport() async {
-    final native = await context.services.bridge.lastCrash().catchError(
-      (_) => null,
+  Future<void> _editProxy(BuildContext context) async {
+    final st = context.services.settings;
+    final field = TextEditingController(text: st.proxy);
+    String? error;
+    final saved = await showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setState) {
+          final l = S.of(ctx);
+          void save() {
+            final v = field.text.trim();
+            if (v.isNotEmpty && ProxyAddress.parse(v) == null) {
+              setState(() => error = l.proxyBad);
+              return;
+            }
+            Navigator.pop(ctx, v);
+          }
+
+          return AlertDialog(
+            title: Text(l.proxyTitle),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(l.proxyHelp),
+                const SizedBox(height: 12),
+                Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: TextField(
+                    controller: field,
+                    autofocus: true,
+                    decoration: InputDecoration(
+                      hintText: '127.0.0.1:10809',
+                      errorText: error,
+                    ),
+                    onSubmitted: (_) => save(),
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, ''),
+                child: Text(l.proxyAutoButton),
+              ),
+              FilledButton(onPressed: save, child: Text(l.proxySave)),
+            ],
+          );
+        },
+      ),
     );
-    final dart = await ErrorLog.read();
-    final text = [?native, ?dart].join('\n\n').trim();
-    if (mounted) setState(() => report = text.isEmpty ? null : text);
-  }
-
-  Future<void> _clearReport() async {
-    await context.services.bridge.clearCrash().catchError((_) {});
-    await ErrorLog.clear();
-    if (mounted) setState(() => report = null);
-  }
-
-  String? engineProblem;
-
-  Future<void> _loadEngineVersion() async {
-    try {
-      final v = await context.services.bridge.siteEngineVersion();
-      if (mounted) setState(() => engineVersion = v);
-    } on SiteEngineException catch (e) {
-      if (mounted) {
-        setState(() => engineProblem = e.message.trim().split('\n').last);
-      }
-    } catch (_) {}
+    field.dispose();
+    if (saved == null) return;
+    st.proxy = saved;
+    NetProxy.setManual(saved);
+    await NetProxy.refresh();
   }
 
   @override
@@ -145,7 +182,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final desktop = s.bridge.isDesktop;
 
     final content = ListenableBuilder(
-      listenable: Listenable.merge([s.settings, s.library]),
+      listenable: Listenable.merge([s.settings, s.library, NetProxy.changes]),
       builder: (context, _) {
         final st = s.settings;
 
@@ -193,6 +230,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 onChanged: (v) => st.maxConcurrent = v,
               ),
             ),
+            // 0.5: scheduled downloads and the data saver.
+            _Tile(
+              icon: Icons.calendar_today_outlined,
+              tint: c.primary,
+              title: l.schedTitle,
+              subtitle: l.schedSubtitle,
+              chevron: true,
+              onTap: () => openScheduleSettings(context),
+            ),
+            _Tile(
+              icon: Icons.eco_outlined,
+              tint: c.primary,
+              title: l.saverTitle,
+              subtitle: saverStateText(l, s.saver),
+              chevron: true,
+              onTap: () => openDataSaverSettings(context),
+            ),
             _Tile(
               icon: Icons.smart_display_outlined,
               tint: c.secondary,
@@ -216,6 +270,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
               chevron: true,
               onTap: () => showSaveFolderSheet(context),
             ),
+            if (desktop)
+              _Tile(
+                icon: Icons.vpn_lock_rounded,
+                tint: c.info,
+                title: l.proxyTitle,
+                subtitleLtr: _proxySummary(l),
+                chevron: true,
+                onTap: () => _editProxy(context),
+              ),
             _Tile(
               icon: Icons.info_outline_rounded,
               tint: c.info,
@@ -229,61 +292,71 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ],
         );
 
-        final engine = _Group(
-          title: l.siteEngine,
+        // yt-dlp keeps itself current in the background (main.dart,
+        // SiteExtractor.autoUpdate), so its box is gone (George, 0.5.7).
+        // Windows keeps the YouTube cookies row.
+        final engine = !desktop
+            ? null
+            : _Group(
+                title: l.siteEngine,
+                children: [
+                  _Tile(
+                    icon: Icons.cookie_outlined,
+                    tint: c.warning,
+                    title: l.ytCookies,
+                    subtitle: ytCookies ? l.ytCookiesOn : l.ytCookiesBody,
+                    chevron: !ytCookies,
+                    trailing: ytCookies
+                        ? TextButton(
+                            onPressed: () async {
+                              await DesktopSiteEngine.clearCookies();
+                              if (mounted) setState(() => ytCookies = false);
+                            },
+                            child: Text(l.ytCookiesClear),
+                          )
+                        : null,
+                    onTap: ytCookies
+                        ? null
+                        : () async {
+                            final f = await openFile(
+                              acceptedTypeGroups: const [
+                                XTypeGroup(
+                                  label: 'cookies.txt',
+                                  extensions: ['txt'],
+                                ),
+                              ],
+                            );
+                            if (f == null) return;
+                            await DesktopSiteEngine.useCookiesFrom(f.path);
+                            final on = await DesktopSiteEngine.hasCookies();
+                            if (!mounted) return;
+                            setState(() => ytCookies = on);
+                            if (!on && context.mounted) {
+                              showSnack(context, l.ytCookiesBad);
+                            }
+                          },
+                    last: true,
+                  ),
+                ],
+              );
+
+        final catPrefs = CategoryPrefs(st);
+        final listen = _Group(
+          title: l.settingsListenGroup,
           children: [
             _Tile(
-              icon: Icons.travel_explore_rounded,
-              tint: c.primary,
-              title: 'yt-dlp',
-              subtitle:
-                  '${l.siteEngineBody}\n${engineVersion != null
-                      ? l.siteEngineVersion(engineVersion!)
-                      : engineProblem != null
-                      ? '${l.siteEngineBroken}: $engineProblem'
-                      : desktop
-                      ? l.siteEngineInstalling
-                      : l.siteEngineChecking}${st.siteEngineChecked != null ? '\n${l.siteEngineLastCheck(_when(context, st.siteEngineChecked!))}' : ''}',
-              last: !desktop,
-            ),
-            if (desktop)
-              _Tile(
-                icon: Icons.cookie_outlined,
-                tint: c.warning,
-                title: l.ytCookies,
-                subtitle: ytCookies ? l.ytCookiesOn : l.ytCookiesBody,
-                chevron: !ytCookies,
-                trailing: ytCookies
-                    ? TextButton(
-                        onPressed: () async {
-                          await DesktopSiteEngine.clearCookies();
-                          if (mounted) setState(() => ytCookies = false);
-                        },
-                        child: Text(l.ytCookiesClear),
-                      )
-                    : null,
-                onTap: ytCookies
-                    ? null
-                    : () async {
-                        final f = await openFile(
-                          acceptedTypeGroups: const [
-                            XTypeGroup(
-                              label: 'cookies.txt',
-                              extensions: ['txt'],
-                            ),
-                          ],
-                        );
-                        if (f == null) return;
-                        await DesktopSiteEngine.useCookiesFrom(f.path);
-                        final on = await DesktopSiteEngine.hasCookies();
-                        if (!mounted) return;
-                        setState(() => ytCookies = on);
-                        if (!on && context.mounted) {
-                          showSnack(context, l.ytCookiesBad);
-                        }
-                      },
-                last: true,
+              icon: Icons.grid_view_rounded,
+              tint: c.primaryStrong,
+              title: l.catSettingsTitle,
+              subtitle: l.catShowBody,
+              trailing: Switch(
+                value: catPrefs.enabled,
+                onChanged: (v) => catPrefs.enabled = v,
               ),
+              chevron: true,
+              last: true,
+              onTap: () => openCategorySettings(context),
+            ),
           ],
         );
 
@@ -393,6 +466,80 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ],
               );
 
+        // C47: «حديث اليوم» on the phone's home screen; on Windows the two
+        // desktop widgets.
+        final ar = l.localeName == 'ar';
+        final desk = DesktopWidgets.instance;
+        final widgets = Platform.isAndroid
+            ? _Group(
+                title: ar ? 'الودجت' : 'Widgets',
+                children: [
+                  _Tile(
+                    icon: Icons.nightlight_round,
+                    tint: c.primary,
+                    title: ar
+                        ? 'ودجت «حديث اليوم»'
+                        : 'Hadith of the day widget',
+                    subtitle: ar
+                        ? 'حديث قصير صحيح كل يوم من صحيح البخاري، تضيفه من شاشة الهاتف الرئيسية.'
+                        : 'A short authentic hadith from Sahih al-Bukhari each day. Add it from the home screen.',
+                    trailing: Switch(
+                      value: st.hadithWidget,
+                      onChanged: (v) async {
+                        st.hadithWidget = v;
+                        final b = s.bridge;
+                        if (b is AndroidBridge) await b.setHadithWidget(v);
+                      },
+                    ),
+                    last: true,
+                  ),
+                ],
+              )
+            : Platform.isWindows && desk != null
+            ? _Group(
+                title: ar ? 'ودجت سطح المكتب' : 'Desktop widgets',
+                children: [
+                  _Tile(
+                    icon: Icons.nightlight_round,
+                    tint: c.primary,
+                    title: ar ? '«حديث اليوم»' : 'Hadith of the day',
+                    subtitle: ar
+                        ? 'نافذة صغيرة على سطح المكتب بحديث صحيح كل يوم.'
+                        : 'A small desktop window with an authentic hadith each day.',
+                    trailing: Switch(
+                      value: st.deskHadith,
+                      onChanged: (v) => desk.setOn(DeskWidget.hadith, v),
+                    ),
+                  ),
+                  _Tile(
+                    icon: Icons.music_note_rounded,
+                    tint: c.primary,
+                    title: ar ? '«يُشغَّل الآن»' : 'Now playing',
+                    subtitle: ar
+                        ? 'المشغّل على سطح المكتب: الغلاف والتشغيل والتالي.'
+                        : 'The player on the desktop: cover, play and next.',
+                    trailing: Switch(
+                      value: st.deskPlayer,
+                      onChanged: (v) => desk.setOn(DeskWidget.player, v),
+                    ),
+                  ),
+                  _Tile(
+                    icon: Icons.push_pin_outlined,
+                    tint: c.info,
+                    title: ar ? 'تثبيت فوق النوافذ' : 'Keep on top',
+                    subtitle: ar
+                        ? 'تبقى الودجت فوق النوافذ الأخرى بدل سطح المكتب خلفها.'
+                        : 'Widgets stay above other windows.',
+                    trailing: Switch(
+                      value: st.deskPinned,
+                      onChanged: desk.setPinned,
+                    ),
+                    last: true,
+                  ),
+                ],
+              )
+            : null;
+
         final privacy = _Group(
           title: l.settingsLockGroup,
           children: [
@@ -438,70 +585,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ],
         );
 
-        final problems = _Group(
-          title: l.reportGroup,
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    report == null ? l.reportNone : l.reportFound,
-                    style: context.text.bodyMedium!.copyWith(color: c.textSoft),
-                  ),
-                  if (report != null) ...[
-                    const SizedBox(height: 12),
-                    Container(
-                      constraints: const BoxConstraints(maxHeight: 160),
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: c.field,
-                        borderRadius: BorderRadius.circular(Tok.rTile),
-                        border: Border.all(color: c.divider),
-                      ),
-                      child: SingleChildScrollView(
-                        child: SelectableText(
-                          report!,
-                          textDirection: TextDirection.ltr,
-                          style: context.text.bodySmall!.copyWith(
-                            fontFamily: 'monospace',
-                            height: 1.4,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: FilledButton.icon(
-                            icon: const Icon(Icons.copy_rounded, size: 18),
-                            label: Text(l.reportCopy),
-                            onPressed: () async {
-                              final messenger = ScaffoldMessenger.of(context);
-                              await Clipboard.setData(
-                                ClipboardData(text: report!),
-                              );
-                              messenger.showSnackBar(
-                                SnackBar(content: Text(l.copied)),
-                              );
-                            },
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        OutlinedButton(
-                          onPressed: _clearReport,
-                          child: Text(l.reportClear),
-                        ),
-                      ],
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ],
-        );
+        // Crash reports are still kept on the device in the background
+        // (ErrorLog, lastCrash), just not shown here (George, 0.5.7).
+        const Widget? problems = null;
 
         final storage = _StorageCard(
           totals: kinds,
@@ -543,8 +629,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const SizedBox(width: 20),
                 Expanded(
                   child: column([
+                    listen,
                     appearance,
                     quick,
+                    widgets,
                     privacy,
                     problems,
                     developer,
@@ -561,8 +649,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             for (final w in [
               storage,
               downloads,
+              listen,
               appearance,
               quick,
+              widgets,
               privacy,
               engine,
               problems,
@@ -1202,12 +1292,4 @@ class _DeveloperCard extends StatelessWidget {
       ),
     );
   }
-}
-
-/// "10/12 11:40" in the app's digits.
-String _when(BuildContext context, DateTime t) {
-  String two(int n) => n.toString().padLeft(2, '0');
-  return context.fmt.digits(
-    '${t.day}/${t.month} ${two(t.hour)}:${two(t.minute)}',
-  );
 }

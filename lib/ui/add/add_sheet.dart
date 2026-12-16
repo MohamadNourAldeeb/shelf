@@ -11,6 +11,7 @@ import '../../core/theme/tokens.dart';
 import '../../core/urls.dart';
 import '../../data/models.dart';
 import '../../data/settings.dart';
+import '../../engine/list_search.dart';
 import '../../engine/download_engine.dart';
 import '../../engine/errors.dart';
 import '../../extractor/extractor.dart';
@@ -19,12 +20,24 @@ import '../../platform/android_bridge.dart';
 import '../../platform/platform_bridge.dart';
 import '../../l10n/app_localizations.dart';
 import 'checking_view.dart';
+import 'list_finder.dart' show openListFinder;
+import 'playlist_view.dart';
+import '../schedule/when_picker.dart';
 import '../library/item_actions.dart' show openExternally;
+import '../../listen/listen.dart' show ListenResult, videoIdOf;
+import '../player/player_screen.dart' show openPlayer;
 import '../widgets/common.dart' show kindIcon;
 
 /// O1 / D1: probe → choose → added, or error (design §3.2). Opens as a
 /// bottom sheet on phones and a dialog-sized sheet on desktop.
-Future<void> showAddSheet(BuildContext context, String? url) {
+/// [choose]: always show the format and quality choice, even when a
+/// default format is set in Settings (the Watch player's «تنزيل», George
+/// 0.5.7: it should ask which quality).
+Future<void> showAddSheet(
+  BuildContext context,
+  String? url, {
+  bool choose = false,
+}) {
   // Windows: a centred dialog, not a phone sheet stuck to the bottom
   // (George). Phones keep the bottom sheet exactly as it was.
   if (context.services.bridge.isDesktop) {
@@ -38,7 +51,9 @@ Future<void> showAddSheet(BuildContext context, String? url) {
         ),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640, maxHeight: 760),
-          child: SingleChildScrollView(child: AddSheet(url: url)),
+          child: SingleChildScrollView(
+            child: AddSheet(url: url, choose: choose),
+          ),
         ),
       ),
     );
@@ -51,14 +66,17 @@ Future<void> showAddSheet(BuildContext context, String? url) {
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(Tok.rHero)),
     ),
-    builder: (_) => AddSheet(url: url),
+    builder: (_) => AddSheet(url: url, choose: choose),
   );
 }
 
-enum _Step { enter, probing, choose, added, error }
+enum _Step { enter, probing, choose, when, list, added, error }
 
 class AddSheet extends StatefulWidget {
-  const AddSheet({super.key, required this.url});
+  const AddSheet({super.key, required this.url, this.choose = false});
+
+  /// Never skip the choice because of a default format.
+  final bool choose;
 
   /// Null: start with a link field (the Quick Settings tile and the bubble
   /// open the sheet without a link).
@@ -72,7 +90,19 @@ class _AddSheetState extends State<AddSheet> {
   _Step step = _Step.probing;
   AddReady? ready;
   AddSite? site;
+  AddList? list;
   int choice = 0;
+
+  /// Scheduled from «جدولة» (0.5): the schedule and how it reads.
+  String? _schedule;
+  String? _scheduleLabel;
+
+  /// Videos added from a playlist (0.5).
+  int _listAdded = 0;
+
+  /// The quality the sheet would pick without the data saver (0.5), to
+  /// count what the lower one saves.
+  int? _unsavedChoice;
   ErrorCode? error;
   String? errorDetail;
   bool slow = false;
@@ -140,6 +170,7 @@ class _AddSheetState extends State<AddSheet> {
     final dup = switch (result) {
       AddReady(:final duplicateInLibrary) => duplicateInLibrary,
       AddSite(:final duplicateInLibrary) => duplicateInLibrary,
+      AddOffline(:final duplicateInLibrary) => duplicateInLibrary,
       _ => null,
     };
     if (dup != null) {
@@ -147,8 +178,7 @@ class _AddSheetState extends State<AddSheet> {
       if (!mounted) return;
       switch (answer) {
         case DuplicateChoice.open:
-          Navigator.of(context).pop();
-          unawaited(openExternally(context, dup));
+          _openSaved(dup);
           return;
         case DuplicateChoice.replace:
           _replacing = dup;
@@ -167,7 +197,8 @@ class _AddSheetState extends State<AddSheet> {
         setState(() => step = _Step.choose);
         // A default format with no duplicate and no metered prompt skips
         // the choice (FR-3).
-        if (s.settings.defaultFormat != DefaultFormat.ask &&
+        if (!widget.choose &&
+            s.settings.defaultFormat != DefaultFormat.ask &&
             (result.duplicateInLibrary == null || _dupAnswered) &&
             !_needsMeteredConfirm) {
           await _confirm();
@@ -191,12 +222,33 @@ class _AddSheetState extends State<AddSheet> {
         choice = wantsAudio && audioIndex >= 0
             ? audioIndex
             : (hd >= 0 ? hd : 0);
+        // Data saver on (0.5): its highest quality instead.
+        final saver = s.saver;
+        if (saver.active && formats[choice].kind == MediaKind.video) {
+          final low = formats.indexWhere(
+            (f) =>
+                f.kind == MediaKind.video &&
+                (f.height ?? 0) <= saver.maxHeight &&
+                f.height != null,
+          );
+          if (low >= 0 && low != choice) {
+            _unsavedChoice = choice;
+            choice = low;
+          }
+        }
         setState(() => step = _Step.choose);
-        if (s.settings.defaultFormat != DefaultFormat.ask &&
+        // A video opened from a playlist waits, so «تنزيل القائمة كلها»
+        // can be seen (0.5.7).
+        if (!widget.choose &&
+            s.settings.defaultFormat != DefaultFormat.ask &&
             (result.duplicateInLibrary == null || _dupAnswered) &&
-            !_needsMeteredConfirm) {
+            !_needsMeteredConfirm &&
+            playlistOfVideo(url) == null) {
           await _confirm();
         }
+      case AddList():
+        list = result;
+        setState(() => step = _Step.list);
       case AddAlreadyQueued():
         setState(() {
           step = _Step.error;
@@ -217,6 +269,32 @@ class _AddSheetState extends State<AddSheet> {
         });
         _closeSoon();
     }
+  }
+
+  /// «Open» on a link that is already downloaded: a YouTube one plays in
+  /// Shelf's own player from the phone, with «التالي» (George); other
+  /// files open as before.
+  void _openSaved(Item dup) {
+    final s = context.services;
+    final nav = Navigator.of(context);
+    final id = videoIdOf(dup.url) ?? videoIdOf(url);
+    final overlay =
+        s.bridge is AndroidBridge && (s.bridge as AndroidBridge).overlay;
+    if (id == null || overlay) {
+      nav.pop();
+      unawaited(openExternally(context, dup));
+      return;
+    }
+    final song = ListenResult(
+      id: id,
+      title: dup.title,
+      channel: dup.artist ?? '',
+      url: 'https://www.youtube.com/watch?v=$id',
+      seconds: dup.durationMs == null ? null : dup.durationMs! ~/ 1000,
+    ).toItem();
+    nav.pop();
+    unawaited(s.player.play(song, [song]));
+    openPlayer(nav.context);
   }
 
   bool updating = false;
@@ -265,9 +343,23 @@ class _AddSheetState extends State<AddSheet> {
         site!,
         site!.extraction.formats[choice],
         title: title.text,
+        schedule: _schedule,
       );
+      // What the data saver's lower quality saved (0.5).
+      final from = _unsavedChoice;
+      if (from != null && from != choice) {
+        final f = site!.extraction.formats;
+        final big = f[from].totalBytes;
+        final small = f[choice].totalBytes;
+        if (big != null && small != null) s.saver.recordSaved(big - small);
+      }
     } else {
-      added = await s.adder.add(ready!, parts: parts, title: title.text);
+      added = await s.adder.add(
+        ready!,
+        parts: parts,
+        title: title.text,
+        schedule: _schedule,
+      );
     }
     final old = _replacing;
     if (old?.id != null && added.id != null) {
@@ -301,6 +393,18 @@ class _AddSheetState extends State<AddSheet> {
               _Step.enter => _enterView(l),
               _Step.probing => _probingView(l),
               _Step.choose => site != null ? _siteView(l) : _chooseView(l),
+              _Step.when => _whenView(l),
+              _Step.list => PlaylistView(
+                list: list!,
+                onDone: (n, label) {
+                  setState(() {
+                    _listAdded = n;
+                    _scheduleLabel = label;
+                    step = _Step.added;
+                  });
+                  _closeSoon();
+                },
+              ),
               _Step.added => _addedView(l),
               _Step.error => _errorView(l),
             },
@@ -387,7 +491,64 @@ class _AddSheetState extends State<AddSheet> {
         ),
         const SizedBox(height: 16),
         FilledButton(onPressed: _submitLink, child: Text(l.download)),
+        const SizedBox(height: 4),
+        // Playlists and channels can be found by name too (0.5.7).
+        TextButton.icon(
+          key: const ValueKey('add.findList'),
+          onPressed: () {
+            final nav = Navigator.of(context);
+            nav.pop();
+            openListFinder(nav.context);
+          },
+          icon: const Icon(Icons.playlist_add_check_rounded, size: 18),
+          label: Text(
+            Localizations.localeOf(context).languageCode == 'ar'
+                ? 'تنزيل قائمة أو قناة كاملة'
+                : 'Download a whole playlist or channel',
+          ),
+        ),
       ],
+    );
+  }
+
+  /// This video came from a playlist: download all of it instead (0.5.7).
+  Widget _wholeListBanner(String listUrl) {
+    final c = context.colors;
+    final ar = Localizations.localeOf(context).languageCode == 'ar';
+    return Container(
+      key: const ValueKey('add.wholeList'),
+      padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 8, 10),
+      decoration: BoxDecoration(
+        color: c.primaryTint,
+        borderRadius: BorderRadius.circular(Tok.rRow),
+        border: Border.all(color: c.primary.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.playlist_play_rounded, color: c.primaryStrong),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              ar
+                  ? 'هذا الفيديو من قائمة تشغيل.'
+                  : 'This video is part of a playlist.',
+              style: context.text.bodyMedium,
+            ),
+          ),
+          TextButton(
+            onPressed: () {
+              setState(() {
+                url = listUrl;
+                site = null;
+                step = _Step.probing;
+                slow = false;
+              });
+              _probe();
+            },
+            child: Text(ar ? 'تنزيل القائمة كلها' : 'Download the whole list'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -511,12 +672,15 @@ class _AddSheetState extends State<AddSheet> {
           ),
         ],
         const SizedBox(height: 20),
-        FilledButton(
-          onPressed: _confirm,
-          child: Text(
-            metered
-                ? l.meteredConfirm(f.bytes(probe.totalBytes))
-                : (dup != null ? l.downloadAgain : l.download),
+        _actions(
+          l,
+          FilledButton(
+            onPressed: _confirm,
+            child: Text(
+              metered
+                  ? l.meteredConfirm(f.bytes(probe.totalBytes))
+                  : (dup != null ? l.downloadAgain : l.download),
+            ),
           ),
         ),
         if (metered)
@@ -582,6 +746,10 @@ class _AddSheetState extends State<AddSheet> {
             ],
           ),
         if (meta.isNotEmpty) Text(meta, style: context.text.bodySmall),
+        if (playlistOfVideo(url) case final listUrl?) ...[
+          const SizedBox(height: 12),
+          _wholeListBanner(listUrl),
+        ],
         const SizedBox(height: 12),
         ConstrainedBox(
           constraints: BoxConstraints(
@@ -683,13 +851,29 @@ class _AddSheetState extends State<AddSheet> {
             style: context.text.bodyMedium!.copyWith(color: c.warning),
           ),
         ],
+        if (_unsavedChoice != null && chosen.height != null) ...[
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Icon(Icons.eco_outlined, size: 16, color: c.primaryStrong),
+              const SizedBox(width: 6),
+              Text(
+                l.saverPicked(f.digits('${chosen.height}p')),
+                style: context.text.bodySmall!.copyWith(color: c.primaryStrong),
+              ),
+            ],
+          ),
+        ],
         const SizedBox(height: 16),
-        FilledButton(
-          onPressed: _confirm,
-          child: Text(
-            metered
-                ? l.meteredConfirm(f.bytes(chosen.totalBytes))
-                : (dup != null ? l.downloadAgain : l.download),
+        _actions(
+          l,
+          FilledButton(
+            onPressed: _confirm,
+            child: Text(
+              metered
+                  ? l.meteredConfirm(f.bytes(chosen.totalBytes))
+                  : (dup != null ? l.downloadAgain : l.download),
+            ),
           ),
         ),
         if (metered)
@@ -781,12 +965,18 @@ class _AddSheetState extends State<AddSheet> {
         Semantics(
           liveRegion: true,
           child: Text(
-            offline ? l.addedOffline : l.added,
+            offline
+                ? l.addedOffline
+                : _scheduleLabel != null
+                ? l.scheduledDone(_scheduleLabel!)
+                : _listAdded > 0
+                ? l.listAdded(context.fmt.integer(_listAdded))
+                : l.added,
             style: context.text.titleMedium,
             textAlign: TextAlign.center,
           ),
         ),
-        if (!offline && (ready != null || site != null))
+        if (!offline && list == null && (ready != null || site != null))
           Text(
             isolate(
               '${title.text}.${site != null ? site!.extraction.formats[choice].extension : ready!.probe.extension}',
@@ -797,6 +987,86 @@ class _AddSheetState extends State<AddSheet> {
           ),
         const SizedBox(height: 8),
       ],
+    );
+  }
+
+  /// The download button with «جدولة» beside it (0.5).
+  Widget _actions(S l, Widget download) => Row(
+    children: [
+      OutlinedButton.icon(
+        onPressed: () => setState(() => step = _Step.when),
+        icon: const Icon(Icons.calendar_today_outlined, size: 18),
+        label: Text(l.scheduleButton),
+      ),
+      const SizedBox(width: 10),
+      Expanded(child: download),
+    ],
+  );
+
+  /// «متى تريد تنزيله؟» for one link (design ScheduleWhen).
+  Widget _whenView(S l) {
+    final f = context.fmt;
+    final String meta;
+    final Widget picture;
+    final c = context.colors;
+    if (site != null) {
+      final x = site!.extraction;
+      final m = x.formats[choice];
+      meta = [
+        m.extension.toUpperCase(),
+        if (m.height != null) f.digits('${m.height}p'),
+        if (m.totalBytes != null) f.bytes(m.totalBytes),
+      ].join(' · ');
+      picture = x.thumbnailUrl == null
+          ? Icon(kindIcon(m.kind), color: c.textMuted)
+          : Image.network(
+              context.services.saver.thumb(x.thumbnailUrl!),
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => const SizedBox(),
+            );
+    } else {
+      final p = ready!.probe;
+      meta = [
+        p.extension.toUpperCase(),
+        if (p.totalBytes != null) f.bytes(p.totalBytes),
+      ].join(' · ');
+      picture = Icon(kindIcon(p.kind), color: c.textMuted);
+    }
+    return WhenPicker(
+      header: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title.text,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.text.titleMedium,
+                ),
+                Text(meta, style: context.text.bodySmall),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Container(
+            width: 72,
+            height: 46,
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: c.raised,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: picture,
+          ),
+        ],
+      ),
+      onDone: (schedule, label) {
+        _schedule = schedule;
+        _scheduleLabel = schedule == null ? null : label;
+        _confirm();
+      },
     );
   }
 

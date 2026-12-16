@@ -3,6 +3,7 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,14 +11,19 @@ import 'package:window_manager/legacy.dart';
 
 import '../../app/services.dart';
 import '../../browser/browser_session.dart';
+import '../../browser/web_engine.dart';
 import '../../core/request_hints.dart';
 import '../../core/theme/tokens.dart';
 import '../../data/models.dart';
 import '../../data/settings.dart';
 import '../../engine/download_engine.dart';
 import '../../l10n/app_localizations.dart';
+import '../../listen/listen.dart';
+import '../../player/player_controller.dart';
 import '../add/add_sheet.dart';
 import '../home/home_screen.dart' show showSnack;
+import '../player/video_screen.dart';
+import '../watch/watch_screen.dart' show openWatch;
 import '../widgets/common.dart';
 import '../widgets/fx.dart';
 import '../widgets/tour.dart';
@@ -47,6 +53,10 @@ class _BrowserScreenState extends State<BrowserScreen> {
   /// Windows: the page asked for full screen; the window goes full screen
   /// and only the page is shown.
   bool _deskFull = false;
+
+  /// The download bar, swiped away to a small round button (George). A tap
+  /// on that button brings the whole bar back.
+  bool _caughtSmall = false;
 
   static const _quick = [
     ('YouTube', 'Y', 'https://m.youtube.com', 5),
@@ -91,6 +101,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
   /// ready to copy, paste over or search (George). A second tap places the
   /// cursor as usual.
   void _onAddressFocus() {
+    if (mounted) setState(() {});
     if (!addressFocus.hasFocus) return;
     if (address.text.isEmpty) address.text = session.url;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -102,19 +113,68 @@ class _BrowserScreenState extends State<BrowserScreen> {
     });
   }
 
+  // The mini player coming or going changes how far down the page reaches.
+  PlayerController? _player;
+  bool _adBlockSent = false;
+  bool _mini = false;
+
+  void _onPlayer() {
+    final mini = _player?.current != null;
+    if (mini != _mini && mounted) setState(() => _mini = mini);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_adBlockSent) {
+      _adBlockSent = true;
+      unawaited(WebEngine.setAdBlock(context.services.settings.adBlock));
+    }
+    final p = context.services.player;
+    if (!identical(p, _player)) {
+      _player?.removeListener(_onPlayer);
+      _player = p..addListener(_onPlayer);
+      _mini = p.current != null;
+    }
+  }
+
   @override
   void dispose() {
+    _player?.removeListener(_onPlayer);
     session.removeListener(_onSession);
     session.openRequest.removeListener(_onOpenRequest);
     _heldSub?.cancel();
     session.onShowFullscreen = null;
     session.onHideFullscreen = null;
-    if (_fullscreen != null) {
+    if (_fullscreen != null || session.pageFull.value) {
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    }
+    if (session.pageFull.value) {
+      if (Platform.isWindows) unawaited(windowManager.setFullScreen(false));
+      // The shell listens; it must not rebuild while this tree is torn down.
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => session.pageFull.value = false,
+      );
     }
     address.dispose();
     addressFocus.dispose();
     super.dispose();
+  }
+
+  /// The person's own full screen (George): only the page; the app's bars,
+  /// the status bar and (Windows) the window frame go away.
+  void _setPageFull(bool on) {
+    if (session.pageFull.value == on) return;
+    addressFocus.unfocus();
+    if (Platform.isWindows) {
+      unawaited(windowManager.setFullScreen(on));
+    } else {
+      SystemChrome.setEnabledSystemUIMode(
+        on ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge,
+      );
+    }
+    session.pageFull.value = on;
+    setState(() {});
   }
 
   void _leaveFullscreen() {
@@ -157,6 +217,10 @@ class _BrowserScreenState extends State<BrowserScreen> {
       _leaveFullscreen();
       return;
     }
+    if (session.pageFull.value) {
+      _setPageFull(false);
+      return;
+    }
     if (await session.goBack()) return;
     // The first page of the tab: back goes to the browser's start page,
     // and from there out of the browser.
@@ -170,8 +234,21 @@ class _BrowserScreenState extends State<BrowserScreen> {
   // ---- downloading -------------------------------------------------------
 
   /// One link: the usual add sheet, so quality and name can be chosen.
-  Future<void> _addOne(String url, String page) async {
+  /// What the download needs to ask for a caught link the way the page
+  /// did: its page (Referer), the browser's cookies and its user agent.
+  /// Without them many links answered nothing and downloads hung (George).
+  Future<void> _hint(String url, String page) async {
     RequestHints.remember(url, page);
+    RequestHints.rememberBrowser(
+      url,
+      cookies: await WebEngine.cookiesFor(url),
+      agent: await WebEngine.userAgent(),
+    );
+  }
+
+  Future<void> _addOne(String url, String page) async {
+    await _hint(url, page);
+    if (!mounted) return;
     await showAddSheet(context, url);
   }
 
@@ -183,7 +260,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
     var failed = 0;
     for (var i = 0; i < picked.length; i++) {
       final m = picked[i];
-      RequestHints.remember(m.url, m.page);
+      await _hint(m.url, m.page);
       final name = m.title.isEmpty
           ? null
           : (picked.length > 1 ? '${m.title} ${i + 1}' : m.title);
@@ -227,8 +304,102 @@ class _BrowserScreenState extends State<BrowserScreen> {
     );
   }
 
+  // ---- playing in Shelf's player ------------------------------------------
+
+  /// Stops whatever plays on the page, so only Shelf's player sounds.
+  Future<void> _pausePage() => session.engine
+      .run(
+        "document.querySelectorAll('video,audio').forEach(function(v){"
+        'try{v.pause();}catch(e){}});',
+      )
+      .catchError((_) {});
+
+  /// A YouTube page: «شاهد», with its qualities, mini player and saving.
+  Future<void> _playPage() async {
+    final id = videoIdOf(session.url);
+    if (id == null) return;
+    await _pausePage();
+    if (!mounted) return;
+    await openWatch(
+      context,
+      ListenResult(
+        id: id,
+        title: session.title,
+        channel: '',
+        url: 'https://www.youtube.com/watch?v=$id',
+      ),
+    );
+  }
+
+  /// A video the page plays: the same link in Shelf's player, sent the way
+  /// the page sends it (its address as referrer), with a download button
+  /// that saves that very link (George: downloading from the browser).
+  Future<void> _playCaught(CaughtMedia m) async {
+    await _pausePage();
+    if (!mounted) return;
+    final page = Uri.tryParse(m.page);
+    final cookies = await WebEngine.cookiesFor(m.url);
+    final agent = await WebEngine.userAgent();
+    if (!mounted) return;
+    final item = Item(
+      url: m.url,
+      normalizedUrl: m.url,
+      title: m.title.isEmpty ? m.name : m.title,
+      extension: m.extension.isEmpty ? 'mp4' : m.extension,
+      kind: MediaKind.video,
+      state: DownloadState.completed,
+      createdAt: DateTime.now(),
+      queueOrder: 0,
+      stream: true,
+    );
+    // Download from the player: the add sheet opens over the player and
+    // the video keeps playing (George, 0.5.5: closing the player first
+    // threw him out instead of downloading).
+    final nav = Navigator.of(context);
+    await nav.push<bool>(
+      PageRouteBuilder(
+        transitionDuration: context.motion(Tok.medium),
+        pageBuilder: (_, _, _) => VideoScreen(
+          item: item,
+          streamUrl: m.url,
+          dash: RegExp(r'\.mpd(\?|#|$)', caseSensitive: false).hasMatch(m.url),
+          headers: {
+            if (m.page.startsWith('http')) 'Referer': m.page,
+            if (page != null && page.hasAuthority) 'Origin': page.origin,
+            'Cookie': ?cookies,
+            'User-Agent': ?agent,
+          },
+          sourceLabel: page?.host.replaceFirst('www.', ''),
+          // From the player's context: in landscape the shell switches to
+          // its rail layout and this screen is built anew, so `context` and
+          // `mounted` here are gone (George, 0.5.6: the button did nothing).
+          onDownload: (player) async {
+            await _hint(m.url, m.page);
+            if (player.mounted) await showAddSheet(player, m.url);
+          },
+        ),
+        transitionsBuilder: (_, a, _, child) =>
+            FadeTransition(opacity: a, child: child),
+      ),
+    );
+    if (Platform.isAndroid) {
+      await SystemChrome.setPreferredOrientations(const [
+        DeviceOrientation.portraitUp,
+      ]);
+    }
+  }
+
+  /// ▶ on the bar: one video plays at once; several open the list to pick
+  /// which (George: it always took the last one).
+  Future<void> _playFromBar(List<CaughtMedia> list) async {
+    final videos = list.where((m) => !m.audio).toList();
+    if (videos.length == 1) return _playCaught(videos.first);
+    await _openPicker();
+  }
+
   String _caughtLabel(S l, CaughtMedia m, bool playing) {
-    final name = m.title.isEmpty ? m.name : m.title;
+    final base = m.title.isEmpty ? m.name : m.title;
+    final name = m.quality == null ? base : '$base · ${m.quality}';
     return playing ? l.browserPlayingNow(name) : name;
   }
 
@@ -252,7 +423,6 @@ class _BrowserScreenState extends State<BrowserScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const _Grabber(),
               Padding(
                 padding: const EdgeInsets.only(top: 6, bottom: 8),
                 child: Row(
@@ -375,6 +545,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
       } else if (result.isNotEmpty) {
         await _addMany(result);
       }
+    } else if (result is _Play) {
+      await _playCaught(result.media);
     } else if (result == 'page') {
       await showAddSheet(context, session.url);
     } else if (result is String && result.startsWith('http')) {
@@ -385,20 +557,30 @@ class _BrowserScreenState extends State<BrowserScreen> {
   Future<void> _openMenu() async {
     final l = S.of(context);
     final c = context.colors;
+    final settings = context.services.settings;
+    final blocked = session.blank ? 0 : await session.engine.blockedCount();
+    if (!mounted) return;
     final action = await showModalBottomSheet<String>(
       context: context,
       useSafeArea: true,
+      isScrollControlled: true,
       backgroundColor: c.hero,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(Tok.rHero)),
       ),
-      builder: (context) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+      // Scrolls when it can't fit, and keeps the last card (clear now) clear
+      // of the phone's gesture bar (George: it was cut off).
+      builder: (context) => SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          0,
+          16,
+          16 + MediaQuery.viewPaddingOf(context).bottom,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const _Grabber(),
             Padding(
               padding: const EdgeInsets.only(top: 6, bottom: 4),
               child: Text(l.browserMenuTitle, style: context.text.titleLarge),
@@ -417,9 +599,22 @@ class _BrowserScreenState extends State<BrowserScreen> {
                 onTap: () => Navigator.pop(context, 'desktop'),
               ),
             _MenuRow(
-              icon: Icons.refresh_rounded,
-              title: l.browserReload,
-              onTap: () => Navigator.pop(context, 'reload'),
+              icon: Icons.fullscreen_rounded,
+              title: l.browserFullscreen,
+              onTap: () => Navigator.pop(context, 'full'),
+            ),
+            _MenuRow(
+              icon: Icons.block_rounded,
+              tint: c.primaryStrong,
+              title: l.browserAdBlock,
+              subtitle: settings.adBlock && blocked > 0
+                  ? l.browserAdBlocked(context.fmt.integer(blocked))
+                  : l.browserAdBlockBody,
+              trailing: Switch(
+                value: settings.adBlock,
+                onChanged: (_) => Navigator.pop(context, 'adblock'),
+              ),
+              onTap: () => Navigator.pop(context, 'adblock'),
             ),
             _MenuRow(
               icon: Icons.copy_rounded,
@@ -475,8 +670,13 @@ class _BrowserScreenState extends State<BrowserScreen> {
     switch (action) {
       case 'desktop':
         await session.setDesktopMode(!session.desktopMode);
-      case 'reload':
-        await session.reload();
+      case 'adblock':
+        settings.adBlock = !settings.adBlock;
+        await WebEngine.setAdBlock(settings.adBlock);
+        // The page loads again, with or without its ads.
+        if (!session.blank) await session.reload();
+      case 'full':
+        _setPageFull(true);
       case 'copy':
         await Clipboard.setData(ClipboardData(text: session.url));
         if (mounted) showSnack(context, l.copied);
@@ -512,7 +712,6 @@ class _BrowserScreenState extends State<BrowserScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const _Grabber(),
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Row(
@@ -625,6 +824,100 @@ class _BrowserScreenState extends State<BrowserScreen> {
     }
     final list = session.ordered;
     final playing = list.where((m) => m.playing).firstOrNull;
+    final pageFull = session.pageFull.value && !session.blank;
+    final typing = addressFocus.hasFocus;
+    // Phones: the page runs behind the bottom bar's raised band, so the
+    // browser reaches the bar (shell.dart, extendBody). [inset] is what the
+    // bar covers below that band. Zero when the mini player sits between.
+    final barInset = MediaQuery.paddingOf(context).bottom;
+    final inset = _mini ? 0.0 : math.max(0.0, barInset - kNavBarLift);
+    // The bar's centre button rises over the page's last strip.
+    final lift = inset > 0 && !pageFull ? kNavBarLift : 0.0;
+
+    final page = Stack(
+      children: [
+        for (final (i, t) in session.tabs.indexed)
+          if (t.started)
+            Positioned.fill(
+              key: ObjectKey(t),
+              child: Offstage(
+                // The tab on screen stays laid out even under the
+                // start page, so its view is full size before a
+                // page loads (one built hidden opened pages at
+                // desktop width on phones, George 0.4.2).
+                offstage: i != session.index,
+                // Under the start page the view still holds about:blank,
+                // which is white and showed through the start page (George,
+                // back to the browser's home after a site). Opacity keeps it
+                // laid out at full size but paints nothing.
+                child: Opacity(
+                  opacity: t.blank ? 0 : 1,
+                  child: t.engine.view(),
+                ),
+              ),
+            ),
+        if (session.blank) Positioned.fill(child: _startPage(context)),
+        // A video page of a known site (YouTube...): its player
+        // streams in pieces, so the page link is what we download.
+        if (!session.blank && session.sitePage)
+          _caught(
+            _CaughtBar(
+              headline: l.browserSiteVideo,
+              label: session.title.isEmpty
+                  ? Uri.tryParse(session.url)?.host ?? session.url
+                  : session.title,
+              playing: false,
+              onTap: () => _addOne(session.url, session.url),
+              onPlay: videoIdOf(session.url) != null ? _playPage : null,
+            ),
+            count: 0,
+            playing: false,
+            lift: lift,
+          )
+        else if (!session.blank && list.isNotEmpty)
+          _caught(
+            _CaughtBar(
+              headline: l.browserCaught(context.fmt.integer(list.length)),
+              label: _caughtLabel(l, playing ?? list.first, playing != null),
+              playing: playing != null,
+              onTap: _openPicker,
+              onPlay: list.any((m) => !m.audio)
+                  ? () => _playFromBar(list)
+                  : null,
+            ),
+            count: list.length,
+            playing: playing != null,
+            lift: lift,
+          ),
+        // Pull to refresh: a round reload sign follows the finger down.
+        if (!session.blank)
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: IgnorePointer(
+              child: ValueListenableBuilder<double>(
+                valueListenable: session.pull,
+                builder: (context, v, _) =>
+                    v <= 0 ? const SizedBox.shrink() : _PullSign(value: v),
+              ),
+            ),
+          ),
+        // Full screen: one small button to come back (Back works too).
+        if (pageFull)
+          PositionedDirectional(
+            top: 10,
+            end: 10,
+            child: SafeArea(
+              child: _FloatingButton(
+                icon: Icons.fullscreen_exit_rounded,
+                tooltip: l.browserExitFullscreen,
+                onPressed: () => _setPageFull(false),
+              ),
+            ),
+          ),
+      ],
+    );
 
     return PopScope(
       canPop: false,
@@ -632,12 +925,15 @@ class _BrowserScreenState extends State<BrowserScreen> {
         if (!didPop) _back();
       },
       child: SafeArea(
+        top: !pageFull,
         bottom: false,
         child: Column(
           children: [
-            if (!session.blank) ...[
+            if (!session.blank && !pageFull) ...[
               Padding(
-                padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                // Back, the address (reload inside it), tabs, options
+                // (George: all on top, nothing under the page).
                 child: Row(
                   children: [
                     RoundButton(
@@ -645,16 +941,25 @@ class _BrowserScreenState extends State<BrowserScreen> {
                       tooltip: l.browserBack,
                       onPressed: _back,
                     ),
-                    const SizedBox(width: 8),
+                    // Forward sits by back (George); it steps aside while
+                    // typing so the address has room.
+                    if (!typing)
+                      RoundButton(
+                        icon: Icons.arrow_forward_rounded,
+                        tooltip: l.browserForward,
+                        onPressed: session.goForward,
+                      ),
+                    const SizedBox(width: 6),
                     Expanded(child: _addressField(context, compact: true)),
-                    const SizedBox(width: 8),
-                    _TabsButton(count: session.tabs.length, onTap: _openTabs),
-                    const SizedBox(width: 8),
-                    RoundButton(
-                      icon: Icons.more_vert_rounded,
-                      tooltip: l.browserOptions,
-                      onPressed: _openMenu,
-                    ),
+                    if (!typing) ...[
+                      const SizedBox(width: 6),
+                      _TabsButton(count: session.tabs.length, onTap: _openTabs),
+                      RoundButton(
+                        icon: Icons.more_vert_rounded,
+                        tooltip: l.browserOptions,
+                        onPressed: _openMenu,
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -668,63 +973,62 @@ class _BrowserScreenState extends State<BrowserScreen> {
                       ),
               ),
             ],
-            Expanded(
-              child: Stack(
-                children: [
-                  for (final (i, t) in session.tabs.indexed)
-                    if (t.started)
-                      Positioned.fill(
-                        key: ObjectKey(t),
-                        child: Offstage(
-                          // The tab on screen stays laid out even under the
-                          // start page, so its view is full size before a
-                          // page loads (one built hidden opened pages at
-                          // desktop width on phones, George 0.4.2).
-                          offstage: i != session.index,
-                          child: t.engine.view(),
-                        ),
-                      ),
-                  if (session.blank)
-                    Positioned.fill(child: _startPage(context)),
-                  // A video page of a known site (YouTube...): its player
-                  // streams in pieces, so the page link is what we download.
-                  if (!session.blank && session.sitePage)
-                    PositionedDirectional(
-                      start: 12,
-                      end: 12,
-                      bottom: 12,
-                      child: _CaughtBar(
-                        headline: l.browserSiteVideo,
-                        label: session.title.isEmpty
-                            ? Uri.tryParse(session.url)?.host ?? session.url
-                            : session.title,
-                        playing: false,
-                        onTap: () => _addOne(session.url, session.url),
-                      ),
-                    )
-                  else if (!session.blank && list.isNotEmpty)
-                    PositionedDirectional(
-                      start: 12,
-                      end: 12,
-                      bottom: 12,
-                      child: _CaughtBar(
-                        headline: l.browserCaught(
-                          context.fmt.integer(list.length),
-                        ),
-                        label: _caughtLabel(
-                          l,
-                          playing ?? list.first,
-                          playing != null,
-                        ),
-                        playing: playing != null,
-                        onTap: _openPicker,
-                      ),
-                    ),
-                ],
-              ),
-            ),
+            Expanded(child: page),
+            // The page runs down to the bottom bar, through the band where
+            // its centre button rises.
+            if (!session.blank && !pageFull) SizedBox(height: inset),
           ],
         ),
+      ),
+    );
+  }
+
+  /// The download bar over the page: whole, or (swiped) a small button.
+  Widget _caught(
+    Widget bar, {
+    required int count,
+    required bool playing,
+    required double lift,
+  }) {
+    void shrink(DragEndDetails d) {
+      if (d.primaryVelocity != null && d.primaryVelocity!.abs() > 100) {
+        setState(() => _caughtSmall = true);
+      }
+    }
+
+    return PositionedDirectional(
+      start: 12,
+      end: 12,
+      bottom: 12 + lift,
+      child: AnimatedSwitcher(
+        duration: context.motion(Tok.short),
+        layoutBuilder: (current, previous) => Stack(
+          alignment: AlignmentDirectional.bottomEnd,
+          children: [...previous, ?current],
+        ),
+        transitionBuilder: (child, a) => ScaleTransition(
+          scale: a,
+          alignment: AlignmentDirectional.bottomEnd.resolve(
+            Directionality.of(context),
+          ),
+          child: FadeTransition(opacity: a, child: child),
+        ),
+        child: _caughtSmall
+            ? _CaughtDot(
+                key: const ValueKey('small'),
+                count: count,
+                playing: playing,
+                onTap: () => setState(() => _caughtSmall = false),
+              )
+            : GestureDetector(
+                key: const ValueKey('bar'),
+                // Swipe it sideways or down to make it small.
+                onHorizontalDragEnd: shrink,
+                onVerticalDragEnd: (d) {
+                  if ((d.primaryVelocity ?? 0) > 100) shrink(d);
+                },
+                child: bar,
+              ),
       ),
     );
   }
@@ -732,8 +1036,13 @@ class _BrowserScreenState extends State<BrowserScreen> {
   Widget _addressField(BuildContext context, {required bool compact}) {
     final c = context.colors;
     final l = S.of(context);
-    return Container(
-      height: compact ? 44 : 60,
+    void edit() {
+      if (addressFocus.hasFocus) return;
+      addressFocus.requestFocus();
+    }
+
+    final pill = Container(
+      height: compact ? 48 : 60,
       padding: EdgeInsetsDirectional.only(
         start: compact ? 14 : 18,
         end: compact ? 6 : 6,
@@ -745,12 +1054,15 @@ class _BrowserScreenState extends State<BrowserScreen> {
       ),
       child: Row(
         children: [
-          Icon(
-            compact ? Icons.verified_user_outlined : Icons.search_rounded,
-            size: compact ? 16 : 20,
-            color: compact ? c.primaryStrong : c.textMuted,
-          ),
-          const SizedBox(width: 8),
+          // While typing the shield steps aside: the link needs the room.
+          if (!compact || !addressFocus.hasFocus) ...[
+            Icon(
+              compact ? Icons.verified_user_outlined : Icons.search_rounded,
+              size: compact ? 16 : 20,
+              color: compact ? c.primaryStrong : c.textMuted,
+            ),
+            const SizedBox(width: 8),
+          ],
           Expanded(
             child: ListenableBuilder(
               listenable: Listenable.merge([addressFocus, address]),
@@ -758,54 +1070,69 @@ class _BrowserScreenState extends State<BrowserScreen> {
                 // Not typing: a tidy one-line label (site, then the path
                 // fading out with "…"), never a long link cut mid-way.
                 final uri = Uri.tryParse(address.text);
-                if (!compact ||
-                    addressFocus.hasFocus ||
-                    uri == null ||
-                    uri.host.isEmpty) {
-                  return field!;
-                }
-                final host = uri.host.startsWith('www.')
-                    ? uri.host.substring(4)
-                    : uri.host;
-                final rest = address.text.substring(
-                  address.text.indexOf(uri.host) + uri.host.length,
-                );
-                return GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () {
-                    addressFocus.requestFocus();
-                    address.selection = TextSelection(
-                      baseOffset: 0,
-                      extentOffset: address.text.length,
-                    );
-                  },
-                  child: Semantics(
-                    textField: true,
-                    label: address.text,
-                    child: Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(
-                            text: host,
-                            style: TextStyle(
-                              color: c.textPrimary,
-                              fontWeight: FontWeight.w600,
+                final label =
+                    compact &&
+                    !addressFocus.hasFocus &&
+                    uri != null &&
+                    uri.host.isNotEmpty;
+                final host = !label
+                    ? ''
+                    : (uri.host.startsWith('www.')
+                          ? uri.host.substring(4)
+                          : uri.host);
+                final rest = !label
+                    ? ''
+                    : address.text.substring(
+                        address.text.indexOf(uri.host) + uri.host.length,
+                      );
+                // The field always stays in the tree, under the label, so a
+                // tap can focus it and bring the keyboard up (the label alone
+                // held no field, so tapping the address did nothing, George).
+                return Stack(
+                  clipBehavior: Clip.none,
+                  alignment: AlignmentDirectional.centerStart,
+                  children: [
+                    Opacity(opacity: label ? 0 : 1, child: field),
+                    if (label)
+                      Positioned.fill(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: edit,
+                          child: Semantics(
+                            textField: true,
+                            label: address.text,
+                            child: Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: Text.rich(
+                                TextSpan(
+                                  children: [
+                                    TextSpan(
+                                      text: host,
+                                      style: TextStyle(
+                                        color: c.textPrimary,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    if (rest.length > 1)
+                                      TextSpan(
+                                        text: rest,
+                                        style: TextStyle(color: c.textMuted),
+                                      ),
+                                  ],
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                softWrap: false,
+                                textDirection: TextDirection.ltr,
+                                style: context.text.bodyMedium!.copyWith(
+                                  fontSize: 15,
+                                ),
+                              ),
                             ),
                           ),
-                          if (rest.length > 1)
-                            TextSpan(
-                              text: rest,
-                              style: TextStyle(color: c.textMuted),
-                            ),
-                        ],
+                        ),
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      softWrap: false,
-                      textDirection: TextDirection.ltr,
-                      style: context.text.bodyMedium!.copyWith(fontSize: 14),
-                    ),
-                  ),
+                  ],
                 );
               },
               child: TextField(
@@ -817,11 +1144,10 @@ class _BrowserScreenState extends State<BrowserScreen> {
                 autocorrect: false,
                 enableSuggestions: false,
                 onSubmitted: _go,
-                style: context.text.bodyMedium!.copyWith(
-                  fontSize: compact ? 14 : 15,
-                ),
+                style: context.text.bodyMedium!.copyWith(fontSize: 15),
                 decoration: InputDecoration(
-                  isCollapsed: true,
+                  isDense: true,
+                  contentPadding: EdgeInsets.zero,
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,
@@ -829,7 +1155,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
                   hintText: l.browserHint,
                   hintStyle: context.text.bodyMedium!.copyWith(
                     color: c.textMuted,
-                    fontSize: compact ? 14 : 15,
+                    fontSize: 15,
                   ),
                 ),
               ),
@@ -840,12 +1166,24 @@ class _BrowserScreenState extends State<BrowserScreen> {
             ListenableBuilder(
               listenable: addressFocus,
               builder: (context, _) {
-                if (!addressFocus.hasFocus) return const SizedBox.shrink();
+                // Not typing: reload, inside the address (George).
+                if (!addressFocus.hasFocus) {
+                  return IconButton(
+                    tooltip: l.browserReload,
+                    iconSize: 22,
+                    onPressed: session.reload,
+                    icon: Icon(Icons.refresh_rounded, color: c.textSoft),
+                  );
+                }
                 Widget btn(IconData icon, String tip, VoidCallback onTap) =>
                     IconButton(
                       tooltip: tip,
-                      visualDensity: VisualDensity.compact,
-                      iconSize: 18,
+                      iconSize: 20,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints.tightFor(
+                        width: 38,
+                        height: 44,
+                      ),
                       onPressed: onTap,
                       icon: Icon(icon, color: c.textSoft),
                     );
@@ -890,13 +1228,26 @@ class _BrowserScreenState extends State<BrowserScreen> {
         ],
       ),
     );
+    // Anywhere on the pill (the shield, the padding) starts editing too.
+    return compact
+        ? GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onTap: edit,
+            child: pill,
+          )
+        : pill;
   }
 
   Widget _startPage(BuildContext context) {
     final c = context.colors;
     final l = S.of(context);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 22, 16, 24),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        22,
+        16,
+        24 + MediaQuery.paddingOf(context).bottom,
+      ),
       physics: const BouncingScrollPhysics(),
       children: [
         if (session.tabs.length > 1)
@@ -1096,22 +1447,6 @@ class _BrowserScreenState extends State<BrowserScreen> {
   }
 }
 
-class _Grabber extends StatelessWidget {
-  const _Grabber();
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: Container(
-      width: 40,
-      height: 4,
-      decoration: BoxDecoration(
-        color: context.colors.fieldBorder,
-        borderRadius: BorderRadius.circular(2),
-      ),
-    ),
-  );
-}
-
 class _MenuRow extends StatelessWidget {
   const _MenuRow({
     required this.icon,
@@ -1187,11 +1522,15 @@ class _CaughtBar extends StatelessWidget {
     required this.label,
     required this.playing,
     required this.onTap,
+    this.onPlay,
   });
   final String headline;
   final String label;
   final bool playing;
   final VoidCallback onTap;
+
+  /// Plays the video in Shelf's own player (George).
+  final VoidCallback? onPlay;
 
   @override
   Widget build(BuildContext context) {
@@ -1202,8 +1541,9 @@ class _CaughtBar extends StatelessWidget {
       onTap: onTap,
       semanticLabel: l.browserDownload,
       child: Container(
-        height: 64,
-        padding: const EdgeInsetsDirectional.only(start: 14, end: 8),
+        // Grows with large system font sizes instead of overflowing.
+        constraints: const BoxConstraints(minHeight: 64),
+        padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 8, 8),
         decoration: BoxDecoration(
           color: const Color(0xFF0E110F),
           borderRadius: BorderRadius.circular(22),
@@ -1236,6 +1576,8 @@ class _CaughtBar extends StatelessWidget {
                 children: [
                   Text(
                     headline,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: context.text.labelLarge!.copyWith(
                       color: c.primary,
                       fontWeight: FontWeight.w600,
@@ -1254,6 +1596,32 @@ class _CaughtBar extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
+            if (onPlay != null) ...[
+              Tooltip(
+                message: l.browserPlayInShelf,
+                child: Pressable(
+                  onTap: onPlay,
+                  semanticLabel: l.browserPlayInShelf,
+                  child: Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: c.primary.withValues(alpha: 0.16),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: c.primary.withValues(alpha: 0.45),
+                      ),
+                    ),
+                    child: Icon(
+                      Icons.play_arrow_rounded,
+                      color: c.primary,
+                      size: 26,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+            ],
             PulseRing(
               spread: 12,
               period: const Duration(milliseconds: 1800),
@@ -1286,6 +1654,12 @@ class _CaughtBar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The pick list's answer "play this one in Shelf's player".
+class _Play {
+  const _Play(this.media);
+  final CaughtMedia media;
 }
 
 /// "What do you want to download?": the caught list with a tick each.
@@ -1322,7 +1696,6 @@ class _PickSheetState extends State<_PickSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const _Grabber(),
             const SizedBox(height: 6),
             Row(
               children: [
@@ -1445,7 +1818,10 @@ class _PickSheetState extends State<_PickSheet> {
                                 Text(
                                   [
                                     kind,
+                                    ?m.quality,
                                     if (m.extension.isNotEmpty) m.extension,
+                                    if (m.size != null)
+                                      context.fmt.bytes(m.size),
                                     Uri.tryParse(m.url)?.host ?? '',
                                   ].join(' · '),
                                   maxLines: 1,
@@ -1457,6 +1833,17 @@ class _PickSheetState extends State<_PickSheet> {
                               ],
                             ),
                           ),
+                          // ▶: watch this one in Shelf's player first.
+                          if (!m.audio)
+                            IconButton(
+                              tooltip: l.browserPlayInShelf,
+                              onPressed: () => Navigator.pop(context, _Play(m)),
+                              icon: Icon(
+                                Icons.play_circle_outline_rounded,
+                                color: c.primaryStrong,
+                                size: 28,
+                              ),
+                            ),
                           if (m.playing) ...[
                             const SizedBox(width: 8),
                             Container(
@@ -1584,4 +1971,151 @@ class _TabsButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The download bar, made small: a round button with what was caught.
+class _CaughtDot extends StatelessWidget {
+  const _CaughtDot({
+    super.key,
+    required this.count,
+    required this.playing,
+    required this.onTap,
+  });
+  final int count;
+  final bool playing;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final l = S.of(context);
+    return Pressable(
+      onTap: onTap,
+      semanticLabel: l.browserDownload,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          PulseRing(
+            spread: 8,
+            period: const Duration(milliseconds: 1800),
+            color: c.primary.withValues(alpha: 0.5),
+            child: Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                color: c.primary,
+                shape: BoxShape.circle,
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x73000000),
+                    blurRadius: 20,
+                    offset: Offset(0, 8),
+                  ),
+                ],
+              ),
+              child: Icon(Icons.download_rounded, color: c.onPrimary, size: 24),
+            ),
+          ),
+          if (count > 0)
+            PositionedDirectional(
+              top: -4,
+              end: -4,
+              child: Container(
+                height: 22,
+                constraints: const BoxConstraints(minWidth: 22),
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0E110F),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: c.primary, width: 1.5),
+                ),
+                child: Text(
+                  context.fmt.integer(count),
+                  style: TextStyle(
+                    color: c.primary,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The pull-to-refresh sign: comes down and turns with the pull, and goes
+/// green when letting go will reload.
+class _PullSign extends StatelessWidget {
+  const _PullSign({required this.value});
+  final double value;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final ready = value >= 1;
+    return Padding(
+      padding: EdgeInsets.only(top: 8 + 48 * value),
+      child: Center(
+        child: Opacity(
+          opacity: (0.3 + value).clamp(0, 1),
+          child: Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: ready ? c.primary : c.hero,
+              shape: BoxShape.circle,
+              border: Border.all(color: c.divider),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x55000000),
+                  blurRadius: 12,
+                  offset: Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Transform.rotate(
+              angle: value * 3.1416 * 1.5,
+              child: Icon(
+                Icons.refresh_rounded,
+                size: 24,
+                color: ready ? c.onPrimary : c.primaryStrong,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The one control left on a full-screen page: small, dark, out of the way.
+class _FloatingButton extends StatelessWidget {
+  const _FloatingButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+  });
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: tooltip,
+    child: Material(
+      color: const Color(0x8C000000),
+      shape: const CircleBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onPressed,
+        child: SizedBox.square(
+          dimension: 44,
+          child: Icon(icon, color: Colors.white, size: 24),
+        ),
+      ),
+    ),
+  );
 }

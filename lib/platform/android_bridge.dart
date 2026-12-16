@@ -1,3 +1,4 @@
+import '../engine/list_search.dart';
 import '../core/request_hints.dart';
 
 import 'dart:async';
@@ -8,6 +9,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../data/models.dart';
+import '../data/playlists.dart';
 import 'platform_bridge.dart';
 
 /// Android implementation. The Kotlin side lives in
@@ -36,6 +38,8 @@ class AndroidBridge implements PlatformBridge {
           _shared.add(call.arguments as String);
         case 'queueChanged':
           _queueChanged.add(null);
+        case 'charging':
+          _charging.add(call.arguments == true);
         case 'siteProgress':
           final a = Map<String, Object?>.from(call.arguments as Map);
           _siteProgress.add((
@@ -54,10 +58,21 @@ class AndroidBridge implements PlatformBridge {
     });
     // The text that launched the app, if any (share sheet, FR-2).
     if (overlay) return;
-    final initial = await _channel.invokeMethod<String>(
-      'takeInitialSharedText',
-    );
-    if (initial != null) scheduleMicrotask(() => _shared.add(initial));
+    // The engine can start before Kotlin registers this channel: audio_service
+    // or a widget/alarm may run main() with no activity yet. Seen in 0.4.5 as
+    // a MissingPluginException that aborted main(). Retry briefly, then go on
+    // without the initial share instead of failing startup.
+    String? initial;
+    for (var attempt = 0; attempt < 5; attempt++) {
+      try {
+        initial = await _channel.invokeMethod<String>('takeInitialSharedText');
+        break;
+      } on MissingPluginException {
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      }
+    }
+    final text = initial;
+    if (text != null) scheduleMicrotask(() => _shared.add(text));
   }
 
   @override
@@ -129,6 +144,12 @@ class AndroidBridge implements PlatformBridge {
       });
 
   @override
+  Future<bool> shareText(String text) async {
+    await _channel.invokeMethod('shareText', {'text': text});
+    return false;
+  }
+
+  @override
   Future<void> showInFolder(String mediaRef) async {}
 
   @override
@@ -167,12 +188,28 @@ class AndroidBridge implements PlatformBridge {
   String playableUri(String mediaRef) => mediaRef;
 
   @override
+  Future<bool> deviceAudioAllowed() async =>
+      await _channel.invokeMethod<bool>('deviceAudioAllowed') ?? false;
+
+  @override
+  Future<bool> requestDeviceAudio() async =>
+      await _channel.invokeMethod<bool>('requestDeviceAudio') ?? false;
+
+  @override
+  Future<List<DeviceSong>> deviceSongs() async {
+    final list = await _channel.invokeMethod<List>('deviceSongs') ?? const [];
+    return [for (final m in list) DeviceSong.fromMap(m as Map)];
+  }
+
+  @override
   Stream<NetworkStatus> get networkChanges =>
       _network ??= _networkEvents.receiveBroadcastStream().map((e) {
         final m = Map<String, Object?>.from(e as Map);
         return NetworkStatus(
           online: m['online'] == true,
           metered: m['metered'] == true,
+          cellular: m['cellular'] == true,
+          downKbps: (m['kbps'] as num?)?.toInt(),
         );
       });
 
@@ -184,6 +221,8 @@ class AndroidBridge implements PlatformBridge {
     return NetworkStatus(
       online: m['online'] != false,
       metered: m['metered'] == true,
+      cellular: m['cellular'] == true,
+      downKbps: (m['kbps'] as num?)?.toInt(),
     );
   }
 
@@ -218,6 +257,14 @@ class AndroidBridge implements PlatformBridge {
     'items': [for (final a in active) a.toMap()],
     'strings': strings.values,
   });
+
+  /// The home-screen «يُشغَّل الآن» widget (ShelfWidgets.kt); null = stopped.
+  /// Offers or withdraws the «حديث اليوم» home-screen widget (C47).
+  Future<void> setHadithWidget(bool enabled) =>
+      _channel.invokeMethod('setHadithWidget', enabled);
+
+  Future<void> updateNowPlaying(Map<String, Object?>? item) =>
+      _channel.invokeMethod('nowPlaying', item);
 
   @override
   Future<void> notifyCompleted({
@@ -399,4 +446,73 @@ class AndroidBridge implements PlatformBridge {
 
   @override
   Stream<({String action, int? id})> get notificationActions => _actions.stream;
+
+  // ---- scheduled downloads (0.5) -----------------------------------------
+
+  final _charging = StreamController<bool>.broadcast();
+
+  @override
+  Future<bool> isCharging() async {
+    try {
+      return await _channel.invokeMethod<bool>('isCharging') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Stream<bool> get chargingChanges => _charging.stream;
+
+  @override
+  Future<void> scheduleWake({
+    DateTime? at,
+    bool charging = false,
+    bool unmetered = false,
+    bool resume = false,
+  }) async {
+    try {
+      await _channel.invokeMethod('scheduleWake', {
+        'at': at?.millisecondsSinceEpoch,
+        'charging': charging,
+        'unmetered': unmetered,
+        'resume': resume,
+      });
+    } catch (_) {}
+  }
+
+  @override
+  Future<bool> canScheduleExact() async {
+    try {
+      return await _channel.invokeMethod<bool>('canScheduleExact') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<void> requestExactAlarm() async {
+    try {
+      await _channel.invokeMethod('requestExactAlarm');
+    } catch (_) {}
+  }
+
+  @override
+  Future<String> sitePlaylist(String url, {int? limit, bool dates = false}) =>
+      _site(
+        () async => (await _channel.invokeMethod<String>('sitePlaylist', {
+          'url': url,
+          'limit': ?limit,
+          'dates': dates,
+        }))!,
+      );
+
+  @override
+  Future<String> siteListSearch(String query, {required bool channels}) =>
+      _site(
+        () async => (await _channel.invokeMethod<String>('siteListSearch', {
+          'query': query,
+          'channels': channels,
+          'fallbackUrl': listSearchUrl(query, channels: channels),
+        }))!,
+      );
 }

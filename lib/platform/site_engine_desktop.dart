@@ -5,13 +5,17 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../core/net_proxy.dart';
 import 'platform_bridge.dart';
 
 // yt-dlp on Windows may write in the console's code page (George's 0.4.1
 // crash report: a UTF-8 decode error). Ask Python for UTF-8, and never let
 // a stray byte throw.
 const _utf8 = Utf8Codec(allowMalformed: true);
-const _env = {'PYTHONIOENCODING': 'utf-8', 'PYTHONUTF8': '1'};
+const _baseEnv = {'PYTHONIOENCODING': 'utf-8', 'PYTHONUTF8': '1'};
+
+/// Plus the proxy (for yt-dlp's ffmpeg), read fresh for every run.
+Map<String, String> get _env => {..._baseEnv, ...NetProxy.env};
 
 /// yt-dlp on Windows: `yt-dlp.exe` from the app folder, the app data
 /// folder (downloaded from Settings) or PATH. ffmpeg (for merging video and
@@ -116,7 +120,7 @@ class DesktopSiteEngine {
     final exe = await _require();
     Future<ProcessResult> run(List<String> extra) => Process.run(
       exe,
-      ['--encoding', 'utf-8', ...extra, ...args],
+      ['--encoding', 'utf-8', ...NetProxy.ytdlpArgs, ...extra, ...args],
       stdoutEncoding: _utf8,
       stderrEncoding: _utf8,
       environment: _env,
@@ -142,6 +146,17 @@ class DesktopSiteEngine {
   Future<String> info(String url) =>
       _json(['-J', '--no-playlist', '--no-warnings', url]);
 
+  /// A playlist or channel without formats (0.5).
+  Future<String> playlist(String url, {int? limit, bool dates = false}) =>
+      _json([
+        '-J',
+        '--flat-playlist',
+        '--no-warnings',
+        if (limit != null) ...['--playlist-end', '$limit'],
+        if (dates) ...['--extractor-args', 'youtubetab:approximate_date'],
+        url,
+      ]);
+
   /// YouTube search for the Listen tab.
   Future<String> search(String query, {int count = 20}) => _json([
     '-J',
@@ -164,6 +179,7 @@ class DesktopSiteEngine {
     final args = [
       '--encoding',
       'utf-8',
+      ...NetProxy.ytdlpArgs,
       ...await _auth(),
       '-f',
       extract ? format.substring(2) : format,
@@ -251,7 +267,7 @@ class DesktopSiteEngine {
       if (exe != null) {
         final r = await Process.run(
           exe,
-          ['-U'],
+          ['-U', ...NetProxy.ytdlpArgs],
           stdoutEncoding: _utf8,
           environment: _env,
           stderrEncoding: _utf8,

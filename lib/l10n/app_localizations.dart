@@ -1234,6 +1234,90 @@ abstract class S {
   /// **'Downloads paused'**
   String get n_allPaused;
 
+  /// No description provided for @n_downloadingOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading {running} of {count}'**
+  String n_downloadingOf(String running, String count);
+
+  /// No description provided for @n_pausedShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get n_pausedShort;
+
+  /// No description provided for @n_pausedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped at {percent}. It picks up where it left off'**
+  String n_pausedAt(String percent);
+
+  /// No description provided for @n_waitWifiShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for Wi-Fi'**
+  String get n_waitWifiShort;
+
+  /// No description provided for @n_waitNetShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for internet'**
+  String get n_waitNetShort;
+
+  /// No description provided for @n_waitWifiHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Carries on by itself once you\'re on Wi-Fi'**
+  String get n_waitWifiHint;
+
+  /// No description provided for @n_waitNetHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Carries on by itself once you\'re back online'**
+  String get n_waitNetHint;
+
+  /// No description provided for @n_queuedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts after the current downloads'**
+  String get n_queuedHint;
+
+  /// No description provided for @n_doneShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get n_doneShort;
+
+  /// No description provided for @n_failedShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Didn\'t finish'**
+  String get n_failedShort;
+
+  /// No description provided for @n_doneMany.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} downloads finished'**
+  String n_doneMany(String count);
+
+  /// No description provided for @n_inLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'In your library'**
+  String get n_inLibrary;
+
+  /// No description provided for @n_openApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Shelf'**
+  String get n_openApp;
+
+  /// No description provided for @n_openLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Open library'**
+  String get n_openLibrary;
+
   /// No description provided for @today.
   ///
   /// In en, this message translates to:
@@ -2085,6 +2169,48 @@ abstract class S {
   /// In en, this message translates to:
   /// **'Copy page link'**
   String get browserCopyPage;
+
+  /// No description provided for @browserForward.
+  ///
+  /// In en, this message translates to:
+  /// **'Forward'**
+  String get browserForward;
+
+  /// No description provided for @browserFullscreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Full screen'**
+  String get browserFullscreen;
+
+  /// No description provided for @browserExitFullscreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit full screen'**
+  String get browserExitFullscreen;
+
+  /// No description provided for @browserAdBlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Ad blocker'**
+  String get browserAdBlock;
+
+  /// No description provided for @browserAdBlockBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Stops ads and pages that open by themselves'**
+  String get browserAdBlockBody;
+
+  /// No description provided for @browserAdBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} ads blocked on this page'**
+  String browserAdBlocked(Object n);
+
+  /// No description provided for @browserPlayInShelf.
+  ///
+  /// In en, this message translates to:
+  /// **'Play in Shelf'**
+  String get browserPlayInShelf;
 
   /// No description provided for @browserBack.
   ///
@@ -2947,7 +3073,7 @@ abstract class S {
   /// No description provided for @listenSaved.
   ///
   /// In en, this message translates to:
-  /// **'Added to downloads; it shows in your library when done'**
+  /// **'Download started. It will be in your library when it finishes'**
   String get listenSaved;
 
   /// No description provided for @listenSaveFailed.
@@ -3115,8 +3241,26 @@ abstract class S {
   /// No description provided for @listenSavedShort.
   ///
   /// In en, this message translates to:
-  /// **'Saved · in downloads'**
+  /// **'Downloading…'**
   String get listenSavedShort;
+
+  /// No description provided for @listenDownloadingShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading · {percent}'**
+  String listenDownloadingShort(String percent);
+
+  /// No description provided for @listenInLibraryShort.
+  ///
+  /// In en, this message translates to:
+  /// **'In your library'**
+  String get listenInLibraryShort;
+
+  /// No description provided for @listenSaveFailedShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Download stopped · try again'**
+  String get listenSaveFailedShort;
 
   /// No description provided for @listenUpNext.
   ///
@@ -3219,6 +3363,1356 @@ abstract class S {
   /// In en, this message translates to:
   /// **'Tip: with a VPN on, YouTube may refuse downloads. If that happens, turn it off or exclude Shelf from it.'**
   String get vpnTip;
+
+  /// No description provided for @proxyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Proxy'**
+  String get proxyTitle;
+
+  /// No description provided for @proxyNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic: no proxy is on in Windows'**
+  String get proxyNone;
+
+  /// No description provided for @proxyAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic: {p}'**
+  String proxyAuto(String p);
+
+  /// No description provided for @proxyManualOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Typed: {p}'**
+  String proxyManualOn(String p);
+
+  /// No description provided for @proxyHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Shelf follows the proxy set in Windows (v2rayN, Clash, Psiphon…). If downloads still fail, type the proxy address here. Leave it empty to go back to automatic. The in-app browser picks up a change after Shelf restarts.'**
+  String get proxyHelp;
+
+  /// No description provided for @proxyAutoButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic'**
+  String get proxyAutoButton;
+
+  /// No description provided for @proxySave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get proxySave;
+
+  /// No description provided for @proxyBad.
+  ///
+  /// In en, this message translates to:
+  /// **'That address isn\'t valid. Example: 127.0.0.1:10809 or socks5://127.0.0.1:10808'**
+  String get proxyBad;
+
+  /// No description provided for @listenExplore.
+  ///
+  /// In en, this message translates to:
+  /// **'Explore'**
+  String get listenExplore;
+
+  /// No description provided for @listenCustomize.
+  ///
+  /// In en, this message translates to:
+  /// **'Customize'**
+  String get listenCustomize;
+
+  /// No description provided for @listenFromYoutube.
+  ///
+  /// In en, this message translates to:
+  /// **'{sub} · from YouTube'**
+  String listenFromYoutube(String sub);
+
+  /// No description provided for @listenAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get listenAll;
+
+  /// No description provided for @listenPlayAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Play all'**
+  String get listenPlayAll;
+
+  /// No description provided for @listenSearchIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Search in {name}'**
+  String listenSearchIn(String name);
+
+  /// No description provided for @catSettingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick categories'**
+  String get catSettingsTitle;
+
+  /// No description provided for @catSettingsCrumb.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings › Listen'**
+  String get catSettingsCrumb;
+
+  /// No description provided for @catShowTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Show categories in Listen'**
+  String get catShowTitle;
+
+  /// No description provided for @catShowBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Instant-search chips under the search box, and the Explore section'**
+  String get catShowBody;
+
+  /// No description provided for @catPickTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose what shows and its order'**
+  String get catPickTitle;
+
+  /// No description provided for @catCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{shown} of {total}'**
+  String catCount(String shown, String total);
+
+  /// No description provided for @catAddCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Add your own category by search term'**
+  String get catAddCustom;
+
+  /// No description provided for @catReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore default categories and order'**
+  String get catReset;
+
+  /// No description provided for @catName.
+  ///
+  /// In en, this message translates to:
+  /// **'Category name'**
+  String get catName;
+
+  /// No description provided for @catQuery.
+  ///
+  /// In en, this message translates to:
+  /// **'Search term'**
+  String get catQuery;
+
+  /// No description provided for @catAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get catAdd;
+
+  /// No description provided for @catNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Lectures'**
+  String get catNameHint;
+
+  /// No description provided for @catQueryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. short lectures'**
+  String get catQueryHint;
+
+  /// No description provided for @settingsListenGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen'**
+  String get settingsListenGroup;
+
+  /// No description provided for @scheduleButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Schedule'**
+  String get scheduleButton;
+
+  /// No description provided for @whenTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'When do you want it?'**
+  String get whenTitle;
+
+  /// No description provided for @whenNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Now'**
+  String get whenNow;
+
+  /// No description provided for @whenNowBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts right away, as usual'**
+  String get whenNowBody;
+
+  /// No description provided for @whenTonight.
+  ///
+  /// In en, this message translates to:
+  /// **'Tonight'**
+  String get whenTonight;
+
+  /// No description provided for @whenStarts.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts {time}'**
+  String whenStarts(String time);
+
+  /// No description provided for @whileCharging.
+  ///
+  /// In en, this message translates to:
+  /// **'while charging'**
+  String get whileCharging;
+
+  /// No description provided for @whenCharger.
+  ///
+  /// In en, this message translates to:
+  /// **'When charging'**
+  String get whenCharger;
+
+  /// No description provided for @whenChargerBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts on its own when you plug in'**
+  String get whenChargerBody;
+
+  /// No description provided for @whenAt.
+  ///
+  /// In en, this message translates to:
+  /// **'At a set time'**
+  String get whenAt;
+
+  /// No description provided for @whenAtBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick the day and time'**
+  String get whenAtBody;
+
+  /// No description provided for @dayToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get dayToday;
+
+  /// No description provided for @dayTomorrow.
+  ///
+  /// In en, this message translates to:
+  /// **'Tomorrow'**
+  String get dayTomorrow;
+
+  /// No description provided for @dayAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'Day after'**
+  String get dayAfter;
+
+  /// No description provided for @timeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get timeLabel;
+
+  /// No description provided for @periodLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Period'**
+  String get periodLabel;
+
+  /// No description provided for @periodAm.
+  ///
+  /// In en, this message translates to:
+  /// **'AM'**
+  String get periodAm;
+
+  /// No description provided for @periodPm.
+  ///
+  /// In en, this message translates to:
+  /// **'PM'**
+  String get periodPm;
+
+  /// No description provided for @amShort.
+  ///
+  /// In en, this message translates to:
+  /// **'AM'**
+  String get amShort;
+
+  /// No description provided for @pmShort.
+  ///
+  /// In en, this message translates to:
+  /// **'PM'**
+  String get pmShort;
+
+  /// No description provided for @scheduleConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Schedule download · {when}'**
+  String scheduleConfirm(String when);
+
+  /// No description provided for @downloadNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Download now'**
+  String get downloadNow;
+
+  /// No description provided for @scheduledDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled · {when}'**
+  String scheduledDone(String when);
+
+  /// No description provided for @tonightAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Tonight {time}'**
+  String tonightAt(String time);
+
+  /// No description provided for @todayAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Today {time}'**
+  String todayAt(String time);
+
+  /// No description provided for @tomorrowAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Tomorrow {time}'**
+  String tomorrowAt(String time);
+
+  /// No description provided for @dayAfterAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Day after tomorrow {time}'**
+  String dayAfterAt(String time);
+
+  /// No description provided for @timePassed.
+  ///
+  /// In en, this message translates to:
+  /// **'That time has passed. Pick a later one.'**
+  String get timePassed;
+
+  /// No description provided for @sectionScheduled.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled'**
+  String get sectionScheduled;
+
+  /// No description provided for @scheduleSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Schedule settings'**
+  String get scheduleSettings;
+
+  /// No description provided for @schedStartsTonight.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts tonight {time}'**
+  String schedStartsTonight(String time);
+
+  /// No description provided for @schedStartsCharger.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts when charging'**
+  String get schedStartsCharger;
+
+  /// No description provided for @schedStartsAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts {when}'**
+  String schedStartsAt(String when);
+
+  /// No description provided for @filesCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 file} other{{n} files}}'**
+  String filesCount(int count, String n);
+
+  /// No description provided for @onlyWhileCharging.
+  ///
+  /// In en, this message translates to:
+  /// **'while charging only'**
+  String get onlyWhileCharging;
+
+  /// No description provided for @onlyWifi.
+  ///
+  /// In en, this message translates to:
+  /// **'Wi‑Fi only'**
+  String get onlyWifi;
+
+  /// No description provided for @startNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Start now'**
+  String get startNow;
+
+  /// No description provided for @holdCharger.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the charger'**
+  String get holdCharger;
+
+  /// No description provided for @holdWifi.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for Wi‑Fi'**
+  String get holdWifi;
+
+  /// No description provided for @capBannerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s limit reached ({size})'**
+  String capBannerTitle(String size);
+
+  /// No description provided for @capBannerBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloads stopped and go on tomorrow at {time}'**
+  String capBannerBody(String time);
+
+  /// No description provided for @capOverride.
+  ///
+  /// In en, this message translates to:
+  /// **'Ignore limit'**
+  String get capOverride;
+
+  /// No description provided for @schedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Download schedule'**
+  String get schedTitle;
+
+  /// No description provided for @schedSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'When deferred downloads start, and how much data they use'**
+  String get schedSubtitle;
+
+  /// No description provided for @schedWhenTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'When do deferred downloads start?'**
+  String get schedWhenTitle;
+
+  /// No description provided for @schedNight.
+  ///
+  /// In en, this message translates to:
+  /// **'At night'**
+  String get schedNight;
+
+  /// No description provided for @schedNightBody.
+  ///
+  /// In en, this message translates to:
+  /// **'When the phone is usually not in use'**
+  String get schedNightBody;
+
+  /// No description provided for @fromLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'From'**
+  String get fromLabel;
+
+  /// No description provided for @toLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'To'**
+  String get toLabel;
+
+  /// No description provided for @schedAtBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick the hour it starts'**
+  String get schedAtBody;
+
+  /// No description provided for @schedConditions.
+  ///
+  /// In en, this message translates to:
+  /// **'Download conditions'**
+  String get schedConditions;
+
+  /// No description provided for @schedChargingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'While charging only'**
+  String get schedChargingTitle;
+
+  /// No description provided for @schedChargingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Stops if the charger is unplugged and goes on when it is back'**
+  String get schedChargingBody;
+
+  /// No description provided for @schedWifiTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wi‑Fi only'**
+  String get schedWifiTitle;
+
+  /// No description provided for @schedWifiBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Doesn\'t use mobile data'**
+  String get schedWifiBody;
+
+  /// No description provided for @capTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Data limit'**
+  String get capTitle;
+
+  /// No description provided for @capBody.
+  ///
+  /// In en, this message translates to:
+  /// **'When reached, downloads stop and go on tomorrow'**
+  String get capBody;
+
+  /// No description provided for @capNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No limit'**
+  String get capNone;
+
+  /// No description provided for @usedToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Used today'**
+  String get usedToday;
+
+  /// No description provided for @usedOf.
+  ///
+  /// In en, this message translates to:
+  /// **'{used} of {cap}'**
+  String usedOf(String used, String cap);
+
+  /// No description provided for @exactTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Exact start times'**
+  String get exactTitle;
+
+  /// No description provided for @exactBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Lets a download start on the minute. Without it, it may start a few minutes late.'**
+  String get exactBody;
+
+  /// No description provided for @exactAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow'**
+  String get exactAllow;
+
+  /// No description provided for @listPlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlist'**
+  String get listPlaylist;
+
+  /// No description provided for @listChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel'**
+  String get listChannel;
+
+  /// No description provided for @videosCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} videos'**
+  String videosCount(String n);
+
+  /// No description provided for @tabVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Video'**
+  String get tabVideo;
+
+  /// No description provided for @tabAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio only'**
+  String get tabAudio;
+
+  /// No description provided for @qualityForAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Quality for every video'**
+  String get qualityForAll;
+
+  /// No description provided for @qualityBest.
+  ///
+  /// In en, this message translates to:
+  /// **'Best'**
+  String get qualityBest;
+
+  /// No description provided for @qualityNote.
+  ///
+  /// In en, this message translates to:
+  /// **'If a video doesn\'t have it, the closest quality is used'**
+  String get qualityNote;
+
+  /// No description provided for @listVideos.
+  ///
+  /// In en, this message translates to:
+  /// **'Videos'**
+  String get listVideos;
+
+  /// No description provided for @listPicked.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} of {total}'**
+  String listPicked(String n, String total);
+
+  /// No description provided for @selectAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Select all'**
+  String get selectAll;
+
+  /// No description provided for @selectNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get selectNone;
+
+  /// No description provided for @folderByList.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder named after the list'**
+  String get folderByList;
+
+  /// No description provided for @folderPath.
+  ///
+  /// In en, this message translates to:
+  /// **'Library › {name}'**
+  String folderPath(String name);
+
+  /// No description provided for @numberFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Number the files in order'**
+  String get numberFiles;
+
+  /// No description provided for @listDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download {n} videos · ≈ {size}'**
+  String listDownload(String n, String size);
+
+  /// No description provided for @listDownloadAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Download {n} audio files · ≈ {size}'**
+  String listDownloadAudio(String n, String size);
+
+  /// No description provided for @scopeLatest.
+  ///
+  /// In en, this message translates to:
+  /// **'Latest {n}'**
+  String scopeLatest(String n);
+
+  /// No description provided for @scopeMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Last month'**
+  String get scopeMonth;
+
+  /// No description provided for @scopeAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get scopeAll;
+
+  /// No description provided for @listReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading the list…'**
+  String get listReading;
+
+  /// No description provided for @listAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} added to downloads'**
+  String listAdded(String n);
+
+  /// No description provided for @listNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick at least one video'**
+  String get listNothing;
+
+  /// No description provided for @groupProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} of {total} · {size}'**
+  String groupProgress(String done, String total, String size);
+
+  /// No description provided for @groupSpeedEta.
+  ///
+  /// In en, this message translates to:
+  /// **'{speed} · {eta} left'**
+  String groupSpeedEta(String speed, String eta);
+
+  /// No description provided for @groupSeeAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all videos ({n})'**
+  String groupSeeAll(String n);
+
+  /// No description provided for @fallbackNote.
+  ///
+  /// In en, this message translates to:
+  /// **'{wanted} missing, got {got}'**
+  String fallbackNote(String wanted, String got);
+
+  /// No description provided for @waitingShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting'**
+  String get waitingShort;
+
+  /// No description provided for @latestVideos.
+  ///
+  /// In en, this message translates to:
+  /// **'Latest {n} videos'**
+  String latestVideos(String n);
+
+  /// No description provided for @groupAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Whole list'**
+  String get groupAll;
+
+  /// No description provided for @groupCancelAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel the rest'**
+  String get groupCancelAll;
+
+  /// No description provided for @saverTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Data saver'**
+  String get saverTitle;
+
+  /// No description provided for @saverSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Lower quality on its own on a weak connection or a mobile plan'**
+  String get saverSubtitle;
+
+  /// No description provided for @saverSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Data saver mode'**
+  String get saverSwitch;
+
+  /// No description provided for @saverActiveNow.
+  ///
+  /// In en, this message translates to:
+  /// **'On now · {why}'**
+  String saverActiveNow(String why);
+
+  /// No description provided for @saverIdle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready · not needed now'**
+  String get saverIdle;
+
+  /// No description provided for @saverOffState.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get saverOffState;
+
+  /// No description provided for @connNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection now'**
+  String get connNow;
+
+  /// No description provided for @savedMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved this month'**
+  String get savedMonth;
+
+  /// No description provided for @connWeak.
+  ///
+  /// In en, this message translates to:
+  /// **'Weak'**
+  String get connWeak;
+
+  /// No description provided for @connMid.
+  ///
+  /// In en, this message translates to:
+  /// **'Fair'**
+  String get connMid;
+
+  /// No description provided for @connGood.
+  ///
+  /// In en, this message translates to:
+  /// **'Good'**
+  String get connGood;
+
+  /// No description provided for @connOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline'**
+  String get connOffline;
+
+  /// No description provided for @connCellular.
+  ///
+  /// In en, this message translates to:
+  /// **'Mobile data'**
+  String get connCellular;
+
+  /// No description provided for @connWifi.
+  ///
+  /// In en, this message translates to:
+  /// **'Wi‑Fi'**
+  String get connWifi;
+
+  /// No description provided for @saverWhen.
+  ///
+  /// In en, this message translates to:
+  /// **'When does it work?'**
+  String get saverWhen;
+
+  /// No description provided for @saverAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatically'**
+  String get saverAuto;
+
+  /// No description provided for @saverAutoBody.
+  ///
+  /// In en, this message translates to:
+  /// **'On a weak connection or on mobile data'**
+  String get saverAutoBody;
+
+  /// No description provided for @saverMobile.
+  ///
+  /// In en, this message translates to:
+  /// **'On mobile data only'**
+  String get saverMobile;
+
+  /// No description provided for @saverMobileBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Not on Wi‑Fi'**
+  String get saverMobileBody;
+
+  /// No description provided for @saverAlways.
+  ///
+  /// In en, this message translates to:
+  /// **'Always'**
+  String get saverAlways;
+
+  /// No description provided for @saverAlwaysBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Even on fast Wi‑Fi'**
+  String get saverAlwaysBody;
+
+  /// No description provided for @saverMax.
+  ///
+  /// In en, this message translates to:
+  /// **'Highest quality while saving'**
+  String get saverMax;
+
+  /// No description provided for @perHour.
+  ///
+  /// In en, this message translates to:
+  /// **'≈ {size}/h'**
+  String perHour(String size);
+
+  /// No description provided for @saverMaxNote.
+  ///
+  /// In en, this message translates to:
+  /// **'For watching and downloading. Audio downloads at 128k.'**
+  String get saverMaxNote;
+
+  /// No description provided for @saverThumbs.
+  ///
+  /// In en, this message translates to:
+  /// **'Lighter thumbnails'**
+  String get saverThumbs;
+
+  /// No description provided for @saverThumbsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'In search and results'**
+  String get saverThumbsBody;
+
+  /// No description provided for @saverToastWeak.
+  ///
+  /// In en, this message translates to:
+  /// **'Weak connection, so we lowered the quality to {q}'**
+  String saverToastWeak(String q);
+
+  /// No description provided for @saverToastMobile.
+  ///
+  /// In en, this message translates to:
+  /// **'On mobile data, so we lowered the quality to {q}'**
+  String saverToastMobile(String q);
+
+  /// No description provided for @saverToastBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Data saver · we\'ll raise it when it improves'**
+  String get saverToastBody;
+
+  /// No description provided for @saverPicked.
+  ///
+  /// In en, this message translates to:
+  /// **'Data saver chose {q}'**
+  String saverPicked(String q);
+
+  /// No description provided for @whyWeak.
+  ///
+  /// In en, this message translates to:
+  /// **'weak connection'**
+  String get whyWeak;
+
+  /// No description provided for @whyCellular.
+  ///
+  /// In en, this message translates to:
+  /// **'mobile data'**
+  String get whyCellular;
+
+  /// No description provided for @whyAlways.
+  ///
+  /// In en, this message translates to:
+  /// **'always'**
+  String get whyAlways;
+
+  /// No description provided for @catEditTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggestions inside the category'**
+  String get catEditTags;
+
+  /// No description provided for @catTagsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'These chips show at the top of the category; each adds its words to the search. Drag to reorder.'**
+  String get catTagsBody;
+
+  /// No description provided for @catAddTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a suggestion'**
+  String get catAddTag;
+
+  /// No description provided for @catTagLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Chip name'**
+  String get catTagLabel;
+
+  /// No description provided for @catTagLabelHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Yasser Al-Dosari'**
+  String get catTagLabelHint;
+
+  /// No description provided for @catTagWords.
+  ///
+  /// In en, this message translates to:
+  /// **'Search words (optional)'**
+  String get catTagWords;
+
+  /// No description provided for @catTagWordsHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Left empty, the chip name is used'**
+  String get catTagWordsHelp;
+
+  /// No description provided for @catTagsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No suggestions yet. Add the first chip.'**
+  String get catTagsEmpty;
+
+  /// No description provided for @catTagsReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore default suggestions'**
+  String get catTagsReset;
+
+  /// No description provided for @libAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'My audio'**
+  String get libAudio;
+
+  /// No description provided for @libDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Songs on this device'**
+  String get libDevice;
+
+  /// No description provided for @libVideos.
+  ///
+  /// In en, this message translates to:
+  /// **'Videos'**
+  String get libVideos;
+
+  /// No description provided for @libFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Files'**
+  String get libFiles;
+
+  /// No description provided for @libMyPlaylists.
+  ///
+  /// In en, this message translates to:
+  /// **'My playlists'**
+  String get libMyPlaylists;
+
+  /// No description provided for @libContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick up where you left off'**
+  String get libContinue;
+
+  /// No description provided for @libRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Recently added'**
+  String get libRecent;
+
+  /// No description provided for @libSeeAll.
+  ///
+  /// In en, this message translates to:
+  /// **'See all'**
+  String get libSeeAll;
+
+  /// No description provided for @libOnDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'On this device'**
+  String get libOnDevice;
+
+  /// No description provided for @libFree.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} free'**
+  String libFree(String size);
+
+  /// No description provided for @libLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{time} left'**
+  String libLeft(String time);
+
+  /// No description provided for @libClips.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 clip} other{{count} clips}}'**
+  String libClips(int count);
+
+  /// No description provided for @libVideoCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 video} other{{count} videos}}'**
+  String libVideoCount(int count);
+
+  /// No description provided for @libSongs.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 song} other{{count} songs}}'**
+  String libSongs(int count);
+
+  /// No description provided for @libFileCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 file} other{{count} files}}'**
+  String libFileCount(int count);
+
+  /// No description provided for @libFromPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'on the phone'**
+  String get libFromPhone;
+
+  /// No description provided for @libFromPc.
+  ///
+  /// In en, this message translates to:
+  /// **'in your Music folder'**
+  String get libFromPc;
+
+  /// No description provided for @libPlayAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Play all'**
+  String get libPlayAll;
+
+  /// No description provided for @libPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Play'**
+  String get libPlay;
+
+  /// No description provided for @libAudioHeroTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything you saved to listen to'**
+  String get libAudioHeroTitle;
+
+  /// No description provided for @libAudioHeroSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Works offline · picks up where you stopped'**
+  String get libAudioHeroSub;
+
+  /// No description provided for @libUnfinished.
+  ///
+  /// In en, this message translates to:
+  /// **'Not finished'**
+  String get libUnfinished;
+
+  /// No description provided for @libArtists.
+  ///
+  /// In en, this message translates to:
+  /// **'Artists'**
+  String get libArtists;
+
+  /// No description provided for @libAllClips.
+  ///
+  /// In en, this message translates to:
+  /// **'All clips'**
+  String get libAllClips;
+
+  /// No description provided for @libAllVideos.
+  ///
+  /// In en, this message translates to:
+  /// **'All videos'**
+  String get libAllVideos;
+
+  /// No description provided for @libWatching.
+  ///
+  /// In en, this message translates to:
+  /// **'Watching'**
+  String get libWatching;
+
+  /// No description provided for @libUnwatched.
+  ///
+  /// In en, this message translates to:
+  /// **'Not watched'**
+  String get libUnwatched;
+
+  /// No description provided for @libContinueWatching.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue watching'**
+  String get libContinueWatching;
+
+  /// No description provided for @libDeviceHeroTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The music already on your device'**
+  String get libDeviceHeroTitle;
+
+  /// No description provided for @libDeviceHeroSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Played where it is · nothing is copied'**
+  String get libDeviceHeroSub;
+
+  /// No description provided for @libSongsTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Songs'**
+  String get libSongsTab;
+
+  /// No description provided for @libArtistsTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Artists'**
+  String get libArtistsTab;
+
+  /// No description provided for @libAlbums.
+  ///
+  /// In en, this message translates to:
+  /// **'Albums'**
+  String get libAlbums;
+
+  /// No description provided for @libFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'Folders'**
+  String get libFolders;
+
+  /// No description provided for @libDevicePermTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Let Shelf read your songs'**
+  String get libDevicePermTitle;
+
+  /// No description provided for @libDevicePermBody.
+  ///
+  /// In en, this message translates to:
+  /// **'To play the songs already on your phone inside Shelf. Nothing is copied or uploaded.'**
+  String get libDevicePermBody;
+
+  /// No description provided for @libDeviceAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow'**
+  String get libDeviceAllow;
+
+  /// No description provided for @libDeviceDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Permission denied. You can allow it in the phone\'s Settings › Apps › Shelf › Permissions.'**
+  String get libDeviceDenied;
+
+  /// No description provided for @libDeviceNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No songs found on this device'**
+  String get libDeviceNone;
+
+  /// No description provided for @libNewPlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'New playlist'**
+  String get libNewPlaylist;
+
+  /// No description provided for @libPlaylistName.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlist name'**
+  String get libPlaylistName;
+
+  /// No description provided for @libCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create'**
+  String get libCreate;
+
+  /// No description provided for @libAddToPlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to playlist'**
+  String get libAddToPlaylist;
+
+  /// No description provided for @libDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get libDone;
+
+  /// No description provided for @libMine.
+  ///
+  /// In en, this message translates to:
+  /// **'Made by you'**
+  String get libMine;
+
+  /// No description provided for @libFromShelfN.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} from Shelf'**
+  String libFromShelfN(String n);
+
+  /// No description provided for @libFromDeviceN.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} from the device'**
+  String libFromDeviceN(String n);
+
+  /// No description provided for @libFromShelfTag.
+  ///
+  /// In en, this message translates to:
+  /// **'in Shelf'**
+  String get libFromShelfTag;
+
+  /// No description provided for @libFromDeviceTag.
+  ///
+  /// In en, this message translates to:
+  /// **'on the device'**
+  String get libFromDeviceTag;
+
+  /// No description provided for @libAddSongs.
+  ///
+  /// In en, this message translates to:
+  /// **'Add songs from your library or device'**
+  String get libAddSongs;
+
+  /// No description provided for @libDragToReorder.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag to reorder'**
+  String get libDragToReorder;
+
+  /// No description provided for @libRenamePlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename playlist'**
+  String get libRenamePlaylist;
+
+  /// No description provided for @libDeletePlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete playlist'**
+  String get libDeletePlaylist;
+
+  /// No description provided for @libDeletePlaylistQ.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete “{name}”? The songs themselves stay in your library and on your device.'**
+  String libDeletePlaylistQ(String name);
+
+  /// No description provided for @libRemoveFromPlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from playlist'**
+  String get libRemoveFromPlaylist;
+
+  /// No description provided for @libPlaylistEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'This playlist is empty. Add songs from your library or device.'**
+  String get libPlaylistEmpty;
+
+  /// No description provided for @libPickSongs.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick songs'**
+  String get libPickSongs;
+
+  /// No description provided for @libAddN.
+  ///
+  /// In en, this message translates to:
+  /// **'Add ({n})'**
+  String libAddN(String n);
+
+  /// No description provided for @libPlaylistsSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved to {n} playlists'**
+  String libPlaylistsSaved(String n);
+
+  /// No description provided for @libEverything.
+  ///
+  /// In en, this message translates to:
+  /// **'All files'**
+  String get libEverything;
+
+  /// No description provided for @libNoContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing in progress'**
+  String get libNoContinue;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {
